@@ -1,0 +1,26 @@
+name: macOS build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: swift --version
+      - name: Tests
+        run: bash scripts/test.sh
+      - name: Package local prototype
+        run: bash scripts/build.sh release
+      - name: Archive app bundle
+        run: ditto -c -k --sequesterRsrc --keepParent dist/Notch.app dist/Notch-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Notch-macOS
+          path: dist/Notch-macOS.zip
