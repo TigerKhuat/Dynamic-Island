@@ -25,6 +25,10 @@ open dist/Notch.app
 
 Ad-hoc signing is intended for local development. Distribution to other Macs will need Developer ID signing and notarization.
 
+To use Notch like a normal installed Mac app, move the built `Notch.app` into
+`/Applications` and launch that copy. The app bundle includes its icon and helper
+resources. Quit the running copy before replacing it with a newer build.
+
 ## Try the prototype
 
 - **Hover** over the island: expand a panel with about half the area of the original prototype (400 × roughly 206 points on a display without a notch). Move away: collapse after a short delay.
@@ -41,12 +45,25 @@ Ad-hoc signing is intended for local development. Distribution to other Macs wil
 - **Charging**: a small indicator appears only while the Mac is connected to power. Green lightning means actively charging; a plug means connected but not charging (for example, charging is paused or the battery is full). The percentage and state come from IOPowerSources. There is no Power tab or battery polling.
 - **Menu bar → Open island / Preview… / Add files…**: open and pin a tab or select files directly.
 - **Menu bar → Reconnect music**: restart the media connection if a player or macOS update interrupts it.
+- **Notch menu → Launch at login**: register the installed app to open after you sign in to your Mac. This option is also available in the menu bar extra. If macOS asks for approval, use **Approve in Login Items…**. Turn it off here or in System Settings → General → Login Items to stop automatic launch.
 - **Menu bar → Collect screenshots · 10 seconds**: enable/disable screenshot intake (enabled by default). See the screenshot workflow below.
 - **Menu bar → Open kept screenshots**: find screenshot originals retained by Notch.
 - **Menu bar → Move to active display**: move to the display containing the pointer when the action runs.
 - **Menu bar → Quit Notch**: exit the app.
 
 The initial display is the first screen with a notch, or the primary screen when there is no notch. Screen changes recalculate positioning. Reduce Motion follows the macOS accessibility setting.
+
+Launch at login uses Apple's `SMAppService.mainApp` and the current macOS
+registration status, with no custom launch agent. It is available when Notch is
+installed in `/Applications` or the user's `Applications` folder. It starts the
+menu bar utility after login, not before the login screen.
+
+The app icon is generated from [Assets/AppIcon/notch-logo.png](Assets/AppIcon/notch-logo.png).
+The built-in ImageGen prompt and provenance are recorded in
+[Assets/AppIcon/README.md](Assets/AppIcon/README.md). `scripts/build-icon.sh` creates
+the standard 16–1024 px macOS icon representations and packages `AppIcon.icns`.
+When building inside a restricted agent sandbox, `iconutil` may need to run
+outside the sandbox to access macOS Icon Services.
 
 ## Screenshot shelf
 
@@ -69,6 +86,7 @@ Clipboard-only screenshots (with Control held) do not create files and bypass th
 ```text
 Sources/Notch/
   NotchApp.swift                App lifecycle and menu bar
+  LoginItemController.swift     Native launch-at-login registration and status
   IslandWindowController.swift  Non-activating AppKit panel and placement
   IslandSurfaceView.swift       Native black surface and clipping during resize
   IslandGeometry.swift          Notch-aware screen geometry
@@ -127,6 +145,6 @@ Manual checks before expanding scope:
 ## Next
 
 1. Refine animation, hover boundaries, keyboard navigation, and multi-display behavior on physical hardware.
-2. Add preferences and opt-in launch at login.
+2. Add further display and interaction preferences.
 
 The prototype does not request Accessibility, Screen Recording, or Automation permissions.

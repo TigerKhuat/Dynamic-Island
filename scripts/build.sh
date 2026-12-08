@@ -25,5 +25,6 @@ cp Vendor/MediaRemoteAdapter/bin/mediaremote-adapter.pl "$app_dir/Contents/Resou
 cp Vendor/MediaRemoteAdapter/LICENSE "$app_dir/Contents/Resources/MediaRemote/LICENSE"
 cp "$binary_dir/Notch" "$app_dir/Contents/MacOS/Notch"
 cp Support/Info.plist "$app_dir/Contents/Info.plist"
+bash scripts/build-icon.sh "$app_dir/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$app_dir"
 echo "Built $app_dir"
