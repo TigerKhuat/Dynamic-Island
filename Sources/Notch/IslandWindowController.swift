@@ -8,6 +8,10 @@ final class IslandWindowController: NSObject {
     private var panel: IslandPanel?
     private var screenID: NSNumber?
     private let powerMonitor = PowerMonitor()
+    private let music = NowPlayingService()
+    private var surfaceView: IslandSurfaceView?
+    private var motionTimer: Timer?
+    private var motion: (start: CGSize, target: CGSize, geometry: IslandGeometry, time: CFTimeInterval)?
 
     override init() {
         super.init()
@@ -15,6 +19,12 @@ final class IslandWindowController: NSObject {
         powerMonitor.onChange = { [weak model] status, announce in
             model?.updatePower(status, announce: announce)
         }
+        music.onUpdate = { [weak model] in model?.updateNowPlaying($0) }
+        music.onAvailability = { [weak model] in model?.musicAvailability = $0 }
+        music.onCommandPending = { [weak model] in model?.isCommandPending = $0 }
+        music.onError = { [weak model] in model?.showMessage($0) }
+        model.onMediaAction = { [weak music] in music?.send($0) }
+        model.onSeek = { [weak music] in music?.seek(to: $0) }
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenConfigurationChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil
@@ -26,12 +36,17 @@ final class IslandWindowController: NSObject {
         mount(on: screen)
         model.startClock()
         powerMonitor.start()
+        music.start()
     }
 
     func stop() {
         model.stop()
         powerMonitor.stop()
+        music.stop()
+        motionTimer?.invalidate()
     }
+
+    func reconnectMusic() { music.start() }
 
     func open() { model.expand(pin: true) }
 
@@ -73,10 +88,12 @@ final class IslandWindowController: NSObject {
             panel = window
         }
         // Use the actual visible size rather than a large invisible overlay that blocks clicks.
-        let hostingView = NSHostingView(rootView: IslandView(model: model, geometry: geometry))
-        hostingView.sizingOptions = []
-        panel?.contentView = hostingView
+        motionTimer?.invalidate()
+        let surface = IslandSurfaceView(model: model, geometry: geometry)
+        surfaceView = surface
+        panel?.contentView = surface
         panel?.setFrame(geometry.frame(expanded: model.isExpanded), display: true)
+        surface.updateFrame(CGRect(origin: .zero, size: geometry.frame(expanded: model.isExpanded).size))
         panel?.orderFrontRegardless()
     }
 
@@ -84,11 +101,44 @@ final class IslandWindowController: NSObject {
         guard let panel, let screen = selectedScreen else { return }
         let geometry = IslandGeometry(screen: screen)
         let reduceMotion = model.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = reduceMotion ? 0 : 0.36
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.8, 0.24, 1)
-            panel.animator().setFrame(geometry.frame(expanded: model.isExpanded), display: true)
+        motionTimer?.invalidate()
+        let target = geometry.frame(expanded: model.isExpanded)
+        let startSize = panel.frame.size
+        guard !reduceMotion else {
+            applyFrame(target)
+            return
         }
+        motion = (startSize, target.size, geometry, CACurrentMediaTime())
+        let refreshRate = max(60, screen.maximumFramesPerSecond)
+        let timer = Timer(timeInterval: 1 / Double(refreshRate), target: self,
+                          selector: #selector(motionTick(_:)), userInfo: nil, repeats: true)
+        timer.tolerance = 0.001
+        motionTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    @objc private func motionTick(_ timer: Timer) {
+        guard let motion else { timer.invalidate(); return }
+        let t = min(1, (CACurrentMediaTime() - motion.time) / 0.30)
+        let eased = 1 - pow(1 - t, 3)
+        let size = CGSize(width: motion.start.width + (motion.target.width - motion.start.width) * eased,
+                          height: motion.start.height + (motion.target.height - motion.start.height) * eased)
+        // Recalculate origin from this same size each frame: maxY never moves.
+        applyFrame(motion.geometry.frame(size: size))
+        if t >= 1 {
+            timer.invalidate()
+            self.motion = nil
+        }
+    }
+
+    private func applyFrame(_ frame: CGRect) {
+        guard let panel else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        panel.setFrame(frame, display: false)
+        surfaceView?.updateFrame(CGRect(origin: .zero, size: frame.size))
+        panel.displayIfNeeded()
+        CATransaction.commit()
     }
 }
 

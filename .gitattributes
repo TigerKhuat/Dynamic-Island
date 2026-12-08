@@ -1,0 +1,2 @@
+# Preserve the vendored upstream document, including its original Markdown spacing.
+Vendor/MediaRemoteAdapter/UPSTREAM-README.md -whitespace

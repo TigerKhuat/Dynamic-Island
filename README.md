@@ -2,11 +2,11 @@
 
 A native macOS Dynamic Island prototype built with **SwiftUI + AppKit**. Hover over the top-center island to reveal a small control surface; click its header or pin button to keep it open.
 
-The compact interface includes **demo music, a working temporary file shelf, and real charging status**. Music controls do not play audio or control other apps. Use your Mac's normal keyboard volume controls; the app does not intercept them.
+The compact interface includes **real Now Playing controls, a temporary file shelf, and charging status**. Music follows the active player reported by macOS, including Music, Spotify, and browser media such as YouTube. Use your Mac's normal keyboard volume controls; the app does not intercept them.
 
 ## Run on your Mac
 
-Requires **macOS 14+** and **Swift 6.0+** (Xcode or Apple Command Line Tools). No third-party dependencies, accounts, backend, or API keys.
+Requires **macOS 14+** and **Swift 6.0+** (Xcode or Apple Command Line Tools). The MediaRemote adapter is vendored as source and built with Apple's clang; no Homebrew, CMake, backend, account, or API key is needed.
 
 ```bash
 git clone https://github.com/TigerKhuat/Dynamic-Island.git
@@ -14,7 +14,7 @@ cd Dynamic-Island
 bash scripts/run.sh
 ```
 
-The script compiles the executable, packages and ad-hoc signs `dist/Notch.app`, then opens it. The app lives in the menu bar and does not appear in the Dock. You can also open `Package.swift` in Xcode and run the `Notch` executable scheme.
+The script compiles the executable and media adapter, packages and ad-hoc signs `dist/Notch.app`, then opens it. The app lives in the menu bar and does not appear in the Dock. Open `Package.swift` in Xcode for editing; use the packaged app for music, since it includes the adapter resources and framework. Restart an already-running Notch after rebuilding.
 
 For an optimized local build:
 
@@ -30,13 +30,17 @@ Ad-hoc signing is intended for local development. Distribution to other Macs wil
 - **Hover** over the island: expand a panel with about half the area of the original prototype (400 × roughly 206 points on a display without a notch). Move away: collapse after a short delay.
 - **Click the header or pin icon**: keep the island open. Click the pin again to return to hover behavior.
 - **Click the up chevron**: collapse. Escape also collapses while the panel has keyboard focus.
-- **Music**: play/pause the simulated progress, skip between three demo tracks, and scrub. No audio is produced. There is no volume slider.
+- **Music**: open a player or browser video, then use the centered Play/Pause button, previous/next, and seek bar. Controls follow the capabilities reported by that player. Unsupported skipping/seeking is disabled; live streams do not have a seek bar. There is no volume slider.
+- **Progress and layout**: the centered transport row stays fixed independently of the larger, inset artwork. A high-contrast progress track and elapsed/remaining labels remain readable even when seeking is unavailable.
+- **Artwork**: uses the actual artwork/thumbnail supplied through macOS Now Playing. YouTube artwork is the video's thumbnail when the browser publishes it. If no artwork is supplied, a music-note placeholder appears. Notch does not scrape tabs or download guessed thumbnails.
+- **Playback status**: title, artist/channel, app name, pause state, duration, and elapsed time follow the active Now Playing session. Paused media stays paused. With no active session the app displays Nothing playing, without demo tracks.
 - **Files**: drag files or folders onto the island, even when collapsed. It opens the shelf automatically. Alternatively, click the empty shelf or the plus button to choose files.
 - **Use a file**: drag a card into another app, double-click to open, or use the context menu to show it in Finder. Scroll horizontally when the shelf has more files.
 - **Remove a reference**: use a card's × button, its context menu, or Clear shelf. Original files are never moved or deleted. Duplicate references are ignored.
 - **Temporary storage**: references last until you remove them or quit Notch. They are not copies; moving or deleting a source file can make its reference unavailable.
 - **Charging**: a small indicator appears only while the Mac is connected to power. Green lightning means actively charging; a plug means connected but not charging (for example, charging is paused or the battery is full). The percentage and state come from IOPowerSources. There is no Power tab or battery polling.
 - **Menu bar → Open island / Preview… / Add files…**: open and pin a tab or select files directly.
+- **Menu bar → Reconnect music**: restart the media connection if a player or macOS update interrupts it.
 - **Menu bar → Move to active display**: move to the display containing the pointer when the action runs.
 - **Menu bar → Quit Notch**: exit the app.
 
@@ -48,16 +52,28 @@ The initial display is the first screen with a notch, or the primary screen when
 Sources/Notch/
   NotchApp.swift                App lifecycle and menu bar
   IslandWindowController.swift  Non-activating AppKit panel and placement
+  IslandSurfaceView.swift       Native black surface and clipping during resize
   IslandGeometry.swift          Notch-aware screen geometry
-  IslandModel.swift             Demo music, presentation state, file shelf
+  IslandModel.swift             Now Playing UI state and temporary file shelf
+  NowPlayingSnapshot.swift      Media metadata, timing, and player capabilities
+  NowPlayingService.swift       Streaming metadata and command child processes
   PowerMonitor.swift            System charging events and battery state
   IslandView.swift              SwiftUI interface and vector artwork
 Tests/NotchTests/                File shelf, power state, and display geometry checks
 Support/Info.plist               Local app bundle configuration
 scripts/                        Build and launch helpers
+Vendor/MediaRemoteAdapter/      Pinned upstream sources and BSD license
 ```
 
-The panel's actual frame expands and collapses with the interface, rather than leaving a large invisible window over other apps. The camera gap is reserved in the header. On displays without a notch, the interface uses a centered pill. The panel is configured to join Spaces and appear as an auxiliary panel alongside full-screen windows; behavior with exclusive full-screen apps needs further validation.
+The panel's actual frame expands and collapses with the interface, rather than leaving a large invisible window over other apps. A single main-run-loop animation recalculates size and origin together, keeping the top edge attached to the display at every intermediate frame. The native black backing surface and clip update in that same pass; SwiftUI no longer runs a competing spring/position animation. Interrupted transitions restart at the current size. The camera gap is reserved in the header. On displays without a notch, the interface uses a centered pill. The panel joins Spaces and can accompany full-screen windows; exclusive full-screen apps need further validation.
+
+## Music integration
+
+Notch bundles [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) at the revision recorded in [PROVENANCE.md](Vendor/MediaRemoteAdapter/PROVENANCE.md). The app starts its local Perl entry point with the source-built framework, consumes complete newline-delimited JSON snapshots, and sends validated player commands through separate short-lived child processes. There is no polling subprocess per second, synthetic media-key injection, browser extension, Automation request, or Accessibility permission.
+
+The helper uses private MediaRemote APIs. Compatibility depends on macOS and on the player publishing metadata and commands; it is not an App Store integration. A player may omit artwork, artist, duration, next/previous, or seek support. Metadata stays on the Mac. The app estimates the live position from the player's timestamp and rate, and resynchronizes on updates. Child processes stop with the app; failures reconnect with bounded backoff and commands have timeouts.
+
+For local development, the terminal sandbox may prevent access to the system media service even when the packaged app works. Do not interpret a sandboxed helper's empty metadata as proof that nothing is playing.
 
 ## Validation
 
@@ -66,11 +82,14 @@ bash scripts/test.sh
 bash scripts/build.sh release
 ```
 
-The tests cover file reference deduplication, keeping original files intact after removal, missing files, file-URL drag-provider loading, connected versus actively charging states, invalid battery capacity, the reduced panel area, and placement on notched and external displays. GitHub Actions runs the tests and packages a release build on macOS.
+Tests cover media snapshot decoding, artwork clearing, source identity, timing after sleep, playback-rate handling, player capabilities, live/disabled seeking, intermediate animation geometry, the file shelf, power state, and display placement. GitHub Actions runs the tests and packages a release build including the native adapter on macOS.
 
 Manual checks before expanding scope:
 
 - Rapid enter/exit and pin/unpin: no accidental reopening or stuck panel.
+- During open/close, the black surface stays attached to the top edge without a transparent seam.
+- Play/Pause is centered horizontally; artwork and long titles do not move it.
+- Music/Spotify/browser playback: title, artist/channel, actual artwork or fallback, pause/resume, seek, and unsupported controls.
 - Music controls and file shelf remain usable without activating the app on hover.
 - Drag multiple files from Finder into the collapsed island, then drag a file back into Finder or another app.
 - Plug/unplug the actual charger; check the difference between charging and charging paused.
@@ -81,7 +100,6 @@ Manual checks before expanding scope:
 ## Next
 
 1. Refine animation, hover boundaries, keyboard navigation, and multi-display behavior on physical hardware.
-2. Prototype Apple Music integration behind a separate media provider.
-3. Add preferences and opt-in launch at login.
+2. Add preferences and opt-in launch at login.
 
 The prototype does not request Accessibility, Screen Recording, or Automation permissions.

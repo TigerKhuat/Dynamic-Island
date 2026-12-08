@@ -18,10 +18,11 @@ struct NotchApp: App {
             }
             Divider()
             Button("Add files…") { delegate.controller?.model.chooseFiles() }
+            Button("Reconnect music") { delegate.controller?.reconnectMusic() }
             Divider()
             Button("Move to active display") { delegate.controller?.moveToActiveDisplay() }
             Divider()
-            Text("Demo music · local file shelf")
+            Text("Now Playing · local file shelf")
             Button("Quit Notch") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
         }
     }

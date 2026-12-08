@@ -3,6 +3,20 @@ import Testing
 @testable import Notch
 
 struct IslandGeometryTests {
+    @Test func everyAnimationFrameRemainsAttachedToScreenTop() {
+        let geometry = IslandGeometry(screenFrame: CGRect(x: -1512, y: -200, width: 1512, height: 982), topInset: 37, leftArea: nil, rightArea: nil)
+        let compact = geometry.frame(expanded: false).size
+        let expanded = geometry.frame(expanded: true).size
+        for step in 0...60 {
+            let progress = Double(step) / 60
+            let size = CGSize(width: compact.width + (expanded.width - compact.width) * progress,
+                              height: compact.height + (expanded.height - compact.height) * progress)
+            let frame = geometry.frame(size: size)
+            #expect(abs(frame.maxY - geometry.screenFrame.maxY) < 0.0001)
+            #expect(abs(frame.midX - geometry.screenFrame.midX) < 0.0001)
+        }
+    }
+
     @Test func expandedAreaIsAboutHalfTheOriginal() {
         let geometry = IslandGeometry(screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982), topInset: 0, leftArea: nil, rightArea: nil)
         let oldArea = 492.0 * (geometry.topInset + 294)

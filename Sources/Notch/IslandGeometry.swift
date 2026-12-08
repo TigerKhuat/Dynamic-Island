@@ -37,8 +37,12 @@ struct IslandGeometry {
             width: expanded ? expandedWidth : compactWidth,
             height: expanded ? expandedHeight : compactHeight
         )
-        return CGRect(x: screenFrame.midX - size.width / 2,
+        return frame(size: size)
+    }
+
+    func frame(size: CGSize) -> CGRect {
+        CGRect(x: screenFrame.midX - size.width / 2,
                       y: screenFrame.maxY - size.height,
-                      width: size.width, height: size.height)
+               width: size.width, height: size.height)
     }
 }

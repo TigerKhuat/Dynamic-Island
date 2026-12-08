@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import Observation
 import UniformTypeIdentifiers
 
@@ -7,17 +8,6 @@ enum IslandTab: String, CaseIterable, Identifiable {
     case files = "Files"
     var id: Self { self }
     var symbol: String { self == .music ? "waveform" : "tray" }
-}
-
-struct DemoTrack: Equatable {
-    let title: String
-    let artist: String
-    let duration: TimeInterval
-    static let playlist = [
-        DemoTrack(title: "Weightless", artist: "The Night Sessions", duration: 224),
-        DemoTrack(title: "Golden Hour", artist: "Sunday Radio", duration: 198),
-        DemoTrack(title: "A Little Further", artist: "Quiet Company", duration: 247)
-    ]
 }
 
 struct ShelfFile: Identifiable, Equatable {
@@ -31,9 +21,12 @@ final class IslandModel {
     var selectedTab: IslandTab = .music
     var isExpanded = false
     var isPinned = false
-    var isPlaying = true
-    var trackIndex = 0
-    var playback: TimeInterval = 68
+    private(set) var nowPlaying: NowPlayingSnapshot?
+    private(set) var artwork: NSImage?
+    var playback: TimeInterval = 0
+    var isScrubbing = false
+    var isCommandPending = false
+    var musicAvailability: String? = "Connecting to music…"
     var power = PowerStatus.disconnected
     private(set) var files: [ShelfFile] = []
     var isDropTargeted = false
@@ -41,28 +34,60 @@ final class IslandModel {
     var reduceMotion = false
 
     @ObservationIgnored var onPresentationChange: (() -> Void)?
+    @ObservationIgnored var onMediaAction: ((MediaAction) -> Void)?
+    @ObservationIgnored var onSeek: ((TimeInterval) -> Void)?
     @ObservationIgnored private var closeTask: Task<Void, Never>?
     @ObservationIgnored private var messageTask: Task<Void, Never>?
     @ObservationIgnored private var clockTask: Task<Void, Never>?
-    @ObservationIgnored private var lastTick = Date()
+    @ObservationIgnored private var receivedAt = Date()
 
-    var track: DemoTrack { DemoTrack.playlist[trackIndex] }
+    var isPlaying: Bool { nowPlaying?.playing == true }
+    var hasMedia: Bool { nowPlaying?.hasMedia == true }
+    var duration: TimeInterval { nowPlaying?.duration ?? 0 }
+    var trackTitle: String { nowPlaying?.title ?? "Nothing playing" }
+    var sourceName: String {
+        guard let id = nowPlaying?.sourceBundleID else { return "Now Playing" }
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+            return url.deletingPathExtension().lastPathComponent
+        }
+        return "Now Playing"
+    }
+    var trackSubtitle: String {
+        let artist = nowPlaying?.artist?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return artist.isEmpty ? sourceName : artist
+    }
     var playbackTime: String { Self.timeString(playback) }
-    var remainingTime: String { "−" + Self.timeString(track.duration - playback) }
+    var remainingTime: String { duration > 0 ? "−" + Self.timeString(duration - playback) : "LIVE" }
+
+    func updateNowPlaying(_ snapshot: NowPlayingSnapshot?) {
+        if snapshot?.artworkData != nowPlaying?.artworkData {
+            artwork = snapshot?.artworkData.flatMap(Self.decodeArtwork)
+        }
+        nowPlaying = snapshot
+        receivedAt = Date()
+        if !isScrubbing { playback = snapshot?.elapsed(at: receivedAt, receivedAt: receivedAt) ?? 0 }
+    }
+
+    private static func decodeArtwork(_ data: Data) -> NSImage? {
+        guard data.count <= 8 * 1_024 * 1_024,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 256,
+                kCGImageSourceCreateThumbnailWithTransform: true
+              ] as CFDictionary) else { return nil }
+        return NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
+    }
 
     func startClock() {
         guard clockTask == nil else { return }
-        lastTick = Date()
         clockTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self else { return }
                 let now = Date()
-                let elapsed = max(0, now.timeIntervalSince(self.lastTick))
-                self.lastTick = now
-                if self.isPlaying {
-                    self.playback = min(self.track.duration, self.playback + elapsed)
-                    if self.playback >= self.track.duration { self.skipTrack(1) }
+                if !self.isScrubbing {
+                    self.playback = self.nowPlaying?.elapsed(at: now, receivedAt: self.receivedAt) ?? 0
                 }
             }
         }
@@ -106,14 +131,20 @@ final class IslandModel {
     }
 
     func skipTrack(_ direction: Int) {
-        trackIndex = (trackIndex + direction + DemoTrack.playlist.count) % DemoTrack.playlist.count
-        playback = 0
-        lastTick = Date()
+        let action: MediaAction = direction < 0 ? .previous : .next
+        guard !isCommandPending, nowPlaying?.supports(action) == true else { return }
+        onMediaAction?(action)
     }
 
     func togglePlayback() {
-        isPlaying.toggle()
-        lastTick = Date()
+        guard !isCommandPending, let action = nowPlaying?.playPauseAction else { return }
+        onMediaAction?(action)
+    }
+
+    func finishSeeking() {
+        isScrubbing = false
+        guard nowPlaying?.canSeek == true, !isCommandPending else { return }
+        onSeek?(min(duration, max(0, playback)))
     }
 
     func updatePower(_ status: PowerStatus, announce: Bool) {

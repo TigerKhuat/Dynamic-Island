@@ -30,19 +30,16 @@ struct IslandView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 4)
                 .padding(.bottom, 10)
-                .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : -5)))
+                .transition(.identity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(.black)
-        .clipShape(IslandShape())
         .overlay {
             IslandShape().stroke(model.isDropTargeted ? accent.opacity(0.7) : .white.opacity(0.065), lineWidth: model.isDropTargeted ? 1.5 : 0.7)
                 .allowsHitTesting(false)
         }
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
-        .animation(reduceMotion ? .linear(duration: 0.12) : .spring(response: 0.42, dampingFraction: 0.83), value: model.isExpanded)
         .animation(.easeInOut(duration: 0.15), value: model.selectedTab)
         .onHover { inside in
             if inside { model.expand() } else { model.pointerExited() }
@@ -76,7 +73,7 @@ struct IslandView: View {
                         Text("\(model.files.count)")
                     }.font(.system(size: 11, weight: .medium)).foregroundStyle(accent)
                 } else {
-                    AlbumArtwork().frame(width: 22, height: 22).clipShape(RoundedRectangle(cornerRadius: 6))
+                    TrackArtwork(image: model.artwork).frame(width: 22, height: 22).clipShape(RoundedRectangle(cornerRadius: 6))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -143,28 +140,61 @@ struct IslandView: View {
     }
 
     private var musicContent: some View {
-        VStack(spacing: 9) {
-            HStack(spacing: 10) {
-                AlbumArtwork().frame(width: 42, height: 42).clipShape(RoundedRectangle(cornerRadius: 9))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(model.track.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    Text(model.track.artist).font(.system(size: 10)).foregroundStyle(muted).lineLimit(1)
+        Group {
+            if model.hasMedia {
+                VStack(spacing: 3) {
+                    HStack(spacing: 10) {
+                        TrackArtwork(image: model.artwork).frame(width: 42, height: 42)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(model.trackTitle).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                            Text(model.trackSubtitle).font(.system(size: 10)).foregroundStyle(muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }.padding(.horizontal, 6)
+                    // This whole row is centered, independent of cover art and title width.
+                    HStack(spacing: 20) {
+                        IslandIconButton(symbol: "backward.fill", label: "Previous track", size: 12) { model.skipTrack(-1) }
+                            .disabled(model.isCommandPending || model.nowPlaying?.supports(.previous) != true)
+                            .opacity(model.nowPlaying?.supports(.previous) == true ? 1 : 0.25)
+                        Button { model.togglePlayback() } label: {
+                            Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 13, weight: .semibold))
+                                .frame(width: 28, height: 28)
+                                .background(.white.opacity(0.10), in: Circle())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .keyboardShortcut(.space, modifiers: [])
+                        .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
+                        .help(model.isPlaying ? "Pause" : "Play")
+                        .disabled(model.isCommandPending || model.nowPlaying?.playPauseAction == nil)
+                        IslandIconButton(symbol: "forward.fill", label: "Next track", size: 12) { model.skipTrack(1) }
+                            .disabled(model.isCommandPending || model.nowPlaying?.supports(.next) != true)
+                            .opacity(model.nowPlaying?.supports(.next) == true ? 1 : 0.25)
+                    }.frame(maxWidth: .infinity)
+                    HStack(spacing: 7) {
+                        Text(model.playbackTime).frame(width: 29, alignment: .leading)
+                        PlaybackBar(position: $model.playback, duration: model.duration,
+                                    canSeek: model.nowPlaying?.canSeek == true && !model.isCommandPending,
+                                    onEditing: { model.isScrubbing = $0 }, onSeek: model.finishSeeking)
+                        Text(model.remainingTime).frame(width: 35, alignment: .trailing)
+                    }
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .frame(height: 20)
                 }
-                Spacer(minLength: 4)
-                HStack(spacing: 9) {
-                    IslandIconButton(symbol: "backward.fill", label: "Previous demo track", size: 12) { model.skipTrack(-1) }
-                    IslandIconButton(symbol: model.isPlaying ? "pause.fill" : "play.fill", label: model.isPlaying ? "Pause demo" : "Play demo", size: 18) { model.togglePlayback() }
-                    IslandIconButton(symbol: "forward.fill", label: "Next demo track", size: 12) { model.skipTrack(1) }
+            } else {
+                HStack(spacing: 12) {
+                    TrackArtwork(image: nil).frame(width: 38, height: 38)
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Nothing playing").font(.system(size: 13, weight: .medium))
+                        Text("Play music or a video in your favorite app.")
+                            .font(.system(size: 9)).foregroundStyle(muted)
+                    }
+                    Spacer(minLength: 0)
                 }
-            }
-            VStack(spacing: 3) {
-                Slider(value: $model.playback, in: 0...model.track.duration)
-                    .tint(.white).controlSize(.mini).accessibilityLabel("Playback position")
-                HStack {
-                    Text(model.playbackTime)
-                    Spacer()
-                    Text(model.remainingTime)
-                }.font(.system(size: 8, design: .monospaced)).foregroundStyle(muted)
             }
         }
     }
@@ -225,7 +255,7 @@ struct IslandView: View {
             if let message = model.statusMessage {
                 Text(message).lineLimit(1)
             } else {
-                Text(model.selectedTab == .music ? "Demo music" : "Temporary · session only")
+                Text(model.selectedTab == .music ? (model.musicAvailability ?? model.sourceName) : "Temporary · session only").lineLimit(1)
                 Spacer(minLength: 4)
                 if model.power.isConnected {
                     Text(model.power.label).foregroundStyle(model.power.isCharging ? accent : muted)
@@ -238,6 +268,54 @@ struct IslandView: View {
         }
         .font(.system(size: 8)).foregroundStyle(muted)
         .frame(height: 12)
+    }
+}
+
+private struct PlaybackBar: View {
+    @Binding var position: TimeInterval
+    let duration: TimeInterval
+    let canSeek: Bool
+    let onEditing: (Bool) -> Void
+    let onSeek: () -> Void
+
+    private var fraction: Double { duration > 0 ? min(1, max(0, position / duration)) : 0 }
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.20)).frame(height: 5)
+                Capsule().fill(accent).frame(width: proxy.size.width * fraction, height: 5)
+                if duration > 0 {
+                    Circle().fill(.white).frame(width: 8, height: 8)
+                        .offset(x: max(0, min(proxy.size.width - 8, proxy.size.width * fraction - 4)))
+                }
+            }
+            .frame(height: 20)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    guard canSeek else { return }
+                    onEditing(true)
+                    position = max(0, min(1, value.location.x / max(1, proxy.size.width))) * duration
+                }
+                .onEnded { value in
+                    guard canSeek else { onEditing(false); return }
+                    position = max(0, min(1, value.location.x / max(1, proxy.size.width))) * duration
+                    onSeek()
+                })
+        }
+        .frame(height: 20)
+        .help(canSeek ? "Drag to seek" : "Playback progress · this player does not allow seeking")
+        .accessibilityRepresentation {
+            if canSeek {
+                Slider(value: $position, in: 0...max(1, duration)) { editing in
+                    onEditing(editing)
+                    if !editing { onSeek() }
+                }.accessibilityLabel("Playback position")
+            } else {
+                Text("Playback progress: \(Int(fraction * 100)) percent")
+            }
+        }
     }
 }
 
@@ -272,34 +350,24 @@ private struct AudioBars: View {
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .accessibilityLabel(isPlaying ? "Demo playing" : "Demo paused")
+        .accessibilityLabel(isPlaying ? "Playing" : "Paused")
     }
 }
 
-/// Original vector artwork; no remote assets or network requests.
-private struct AlbumArtwork: View {
+private struct TrackArtwork: View {
+    let image: NSImage?
+
     var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                LinearGradient(colors: [Color(red: 0.28, green: 0.19, blue: 0.38), Color(red: 0.85, green: 0.40, blue: 0.27)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle().fill(Color(red: 1, green: 0.72, blue: 0.42))
-                    .frame(width: proxy.size.width * 0.43, height: proxy.size.height * 0.43)
-                    .offset(x: proxy.size.width * 0.12, y: -proxy.size.height * 0.08)
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: proxy.size.height * 0.8))
-                    path.addLine(to: CGPoint(x: proxy.size.width * 0.40, y: proxy.size.height * 0.43))
-                    path.addLine(to: CGPoint(x: proxy.size.width, y: proxy.size.height * 0.9))
-                    path.addLine(to: CGPoint(x: proxy.size.width, y: proxy.size.height))
-                    path.addLine(to: CGPoint(x: 0, y: proxy.size.height))
-                }.fill(Color(red: 0.14, green: 0.13, blue: 0.23))
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: proxy.size.height))
-                    path.addLine(to: CGPoint(x: proxy.size.width * 0.78, y: proxy.size.height * 0.57))
-                    path.addLine(to: CGPoint(x: proxy.size.width, y: proxy.size.height * 0.7))
-                    path.addLine(to: CGPoint(x: proxy.size.width, y: proxy.size.height))
-                }.fill(Color(red: 0.10, green: 0.11, blue: 0.18))
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
+                ZStack {
+                    Color.white.opacity(0.07)
+                    Image(systemName: "music.note").font(.system(size: 15, weight: .medium)).foregroundStyle(muted)
+                }
             }
-        }.accessibilityHidden(true)
+        }.clipped().accessibilityHidden(true)
     }
 }
 
