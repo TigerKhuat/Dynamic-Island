@@ -12,6 +12,9 @@ enum IslandTab: String, CaseIterable, Identifiable {
 
 struct ShelfFile: Identifiable, Equatable {
     let url: URL
+    var captureID: UUID? = nil
+    var captureDeadline: Date? = nil
+    var preview: NSImage? = nil
     var id: URL { url }
     var name: String { url.lastPathComponent }
 }
@@ -32,14 +35,23 @@ final class IslandModel {
     var isDropTargeted = false
     var statusMessage: String?
     var reduceMotion = false
+    var screenshotsEnabled = false
+    var captureNow = Date()
+    var isDraggingFile = false
+    var isHovering = false
 
     @ObservationIgnored var onPresentationChange: (() -> Void)?
     @ObservationIgnored var onMediaAction: ((MediaAction) -> Void)?
     @ObservationIgnored var onSeek: ((TimeInterval) -> Void)?
+    @ObservationIgnored var onCaptureUse: ((UUID) -> Void)?
+    @ObservationIgnored var onCaptureDragBegin: ((UUID) -> Void)?
+    @ObservationIgnored var onCaptureDragEnd: ((UUID, Bool) -> Void)?
+    @ObservationIgnored var onCaptureRemoved: ((UUID) -> Void)?
     @ObservationIgnored private var closeTask: Task<Void, Never>?
     @ObservationIgnored private var messageTask: Task<Void, Never>?
     @ObservationIgnored private var clockTask: Task<Void, Never>?
     @ObservationIgnored private var receivedAt = Date()
+    @ObservationIgnored private var revealTask: Task<Void, Never>?
 
     var isPlaying: Bool { nowPlaying?.playing == true }
     var hasMedia: Bool { nowPlaying?.hasMedia == true }
@@ -86,6 +98,7 @@ final class IslandModel {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self else { return }
                 let now = Date()
+                if self.files.contains(where: { $0.captureDeadline != nil }) { self.captureNow = now }
                 if !self.isScrubbing {
                     self.playback = self.nowPlaying?.elapsed(at: now, receivedAt: self.receivedAt) ?? 0
                 }
@@ -97,6 +110,7 @@ final class IslandModel {
         clockTask?.cancel()
         closeTask?.cancel()
         messageTask?.cancel()
+        revealTask?.cancel()
     }
 
     func expand(pin: Bool = false) {
@@ -116,7 +130,7 @@ final class IslandModel {
     }
 
     func pointerExited() {
-        guard !isPinned, !isDropTargeted else { return }
+        guard !isPinned, !isDropTargeted, !isDraggingFile, !isHovering else { return }
         closeTask?.cancel()
         closeTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(550))
@@ -173,13 +187,84 @@ final class IslandModel {
         if missing > 0 { showMessage("Some files are no longer available") }
     }
 
-    func removeFile(_ file: ShelfFile) { files.removeAll { $0.id == file.id } }
-    func clearFiles() { files.removeAll() }
+    func addScreenshot(_ capture: CapturedScreenshot, url: URL) {
+        guard !files.contains(where: { $0.captureID == capture.id }) else { return }
+        var preview: NSImage?
+        if let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+           let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+               kCGImageSourceCreateThumbnailFromImageAlways: true,
+               kCGImageSourceThumbnailMaxPixelSize: 144,
+               kCGImageSourceCreateThumbnailWithTransform: true
+           ] as CFDictionary) {
+            preview = NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
+        }
+        files.append(ShelfFile(url: url, captureID: capture.id, captureDeadline: capture.used ? nil : capture.deadline, preview: preview))
+        captureNow = Date()
+        selectedTab = .files
+        expand()
+        revealTask?.cancel()
+        revealTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.pointerExited()
+        }
+    }
+
+    func screenshotKept(_ id: UUID) {
+        guard let index = files.firstIndex(where: { $0.captureID == id }) else { return }
+        files[index].captureDeadline = nil
+    }
+
+    func screenshotDelivered(_ id: UUID, to url: URL) {
+        files.removeAll { $0.captureID == id }
+        showMessage("Screenshot saved to Desktop")
+    }
+
+    func beginDragging(_ file: ShelfFile) {
+        isDraggingFile = true
+        closeTask?.cancel()
+        if let id = file.captureID { onCaptureDragBegin?(id) }
+    }
+
+    func endDragging(_ file: ShelfFile, used: Bool) {
+        isDraggingFile = false
+        if let id = file.captureID { onCaptureDragEnd?(id, used) }
+        pointerExited()
+    }
+
+    func removeFile(_ file: ShelfFile) {
+        if let id = file.captureID { onCaptureRemoved?(id) }
+        files.removeAll { $0.id == file.id }
+    }
+
+    func clearFiles() {
+        for file in files { if let id = file.captureID { onCaptureRemoved?(id) } }
+        files.removeAll()
+    }
 
     func openFile(_ file: ShelfFile) {
         guard FileManager.default.fileExists(atPath: file.url.path), NSWorkspace.shared.open(file.url) else {
             showMessage("File unavailable. It may have moved.")
             return
+        }
+        if let id = file.captureID { onCaptureUse?(id) }
+    }
+
+    func copyFile(_ file: ShelfFile) {
+        guard FileManager.default.fileExists(atPath: file.url.path) else {
+            showMessage("File unavailable. It may have moved.")
+            return
+        }
+        let item = NSPasteboardItem()
+        item.setString(file.url.absoluteString, forType: .fileURL)
+        if let type = UTType(filenameExtension: file.url.pathExtension), type.conforms(to: .image),
+           let data = try? Data(contentsOf: file.url, options: .mappedIfSafe) {
+            item.setData(data, forType: NSPasteboard.PasteboardType(type.identifier))
+        }
+        NSPasteboard.general.clearContents()
+        if NSPasteboard.general.writeObjects([item]) {
+            if let id = file.captureID { onCaptureUse?(id) }
+            showMessage("Copied to clipboard")
         }
     }
 

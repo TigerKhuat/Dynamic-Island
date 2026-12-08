@@ -42,6 +42,7 @@ struct IslandView: View {
         .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.15), value: model.selectedTab)
         .onHover { inside in
+            model.isHovering = inside
             if inside { model.expand() } else { model.pointerExited() }
         }
         .onDrop(of: [UTType.fileURL], isTargeted: $model.isDropTargeted) { providers in
@@ -218,22 +219,14 @@ struct IslandView: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(model.files) { file in
-                            VStack(spacing: 5) {
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                                    .resizable().scaledToFit().frame(width: 32, height: 32)
-                                Text(file.name).font(.system(size: 9)).lineLimit(1).truncationMode(.middle)
-                            }
-                            .padding(.horizontal, 6).frame(width: 70, height: 78)
+                            ShelfFileDragView(file: file, now: model.captureNow,
+                                onOpen: { model.openFile(file) },
+                                onCopy: { model.copyFile(file) },
+                                onRemove: { model.removeFile(file) },
+                                onDragBegin: { model.beginDragging(file) },
+                                onDragEnd: { model.endDragging(file, used: $0) })
+                            .frame(width: 70, height: 78)
                             .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
-                            .contentShape(RoundedRectangle(cornerRadius: 10))
-                            .onTapGesture(count: 2) { model.openFile(file) }
-                            .onDrag { NSItemProvider(object: file.url as NSURL) }
-                            .contextMenu {
-                                Button("Open") { model.openFile(file) }
-                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
-                                Divider()
-                                Button("Remove from shelf") { model.removeFile(file) }
-                            }
                             .overlay(alignment: .topTrailing) {
                                 Button { model.removeFile(file) } label: {
                                     Image(systemName: "xmark.circle.fill").font(.system(size: 12)).foregroundStyle(muted)

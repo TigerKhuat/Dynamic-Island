@@ -9,6 +9,7 @@ final class IslandWindowController: NSObject {
     private var screenID: NSNumber?
     private let powerMonitor = PowerMonitor()
     private let music = NowPlayingService()
+    private let screenshots = ScreenshotService()
     private var surfaceView: IslandSurfaceView?
     private var motionTimer: Timer?
     private var motion: (start: CGSize, target: CGSize, geometry: IslandGeometry, time: CFTimeInterval)?
@@ -25,6 +26,15 @@ final class IslandWindowController: NSObject {
         music.onError = { [weak model] in model?.showMessage($0) }
         model.onMediaAction = { [weak music] in music?.send($0) }
         model.onSeek = { [weak music] in music?.seek(to: $0) }
+        screenshots.onCapture = { [weak model] in model?.addScreenshot($0, url: $1) }
+        screenshots.onKept = { [weak model] in model?.screenshotKept($0) }
+        screenshots.onDelivered = { [weak model] in model?.screenshotDelivered($0, to: $1) }
+        screenshots.onEnabled = { [weak model] in model?.screenshotsEnabled = $0 }
+        screenshots.onError = { [weak model] in model?.showMessage($0) }
+        model.onCaptureUse = { [weak screenshots] in screenshots?.keep($0) }
+        model.onCaptureDragBegin = { [weak screenshots] in screenshots?.beginDrag($0) }
+        model.onCaptureDragEnd = { [weak screenshots] in screenshots?.endDrag($0, used: $1) }
+        model.onCaptureRemoved = { [weak screenshots] in screenshots?.removeShelfReference($0) }
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenConfigurationChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil
@@ -37,16 +47,20 @@ final class IslandWindowController: NSObject {
         model.startClock()
         powerMonitor.start()
         music.start()
+        screenshots.start()
     }
 
     func stop() {
         model.stop()
         powerMonitor.stop()
         music.stop()
+        screenshots.stop()
         motionTimer?.invalidate()
     }
 
     func reconnectMusic() { music.start() }
+    func setScreenshotCollection(_ enabled: Bool) { screenshots.setEnabled(enabled) }
+    func openScreenshotFolder() { screenshots.openFolder() }
 
     func open() { model.expand(pin: true) }
 

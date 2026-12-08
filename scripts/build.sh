@@ -14,6 +14,11 @@ swift build --configuration "$configuration" --disable-sandbox --cache-path "$PW
 binary_dir="$(swift build --configuration "$configuration" --show-bin-path --disable-sandbox --cache-path "$PWD/.build/cache" --config-path "$PWD/.build/config" --security-path "$PWD/.build/security" --manifest-cache local)"
 app_dir="$PWD/dist/Notch.app"
 mkdir -p "$app_dir/Contents/MacOS"
+xcrun swiftc -O -swift-version 6 -target "$(uname -m)-apple-macosx14.0" \
+    -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
+    Sources/Notch/ScreenshotRouting.swift Support/ScreenshotRecoveryMain.swift \
+    -o "$app_dir/Contents/MacOS/NotchScreenshotRecovery"
+codesign --force --sign - "$app_dir/Contents/MacOS/NotchScreenshotRecovery"
 bash scripts/build-media.sh "$app_dir/Contents/Frameworks/MediaRemoteAdapter.framework"
 mkdir -p "$app_dir/Contents/Resources/MediaRemote"
 cp Vendor/MediaRemoteAdapter/bin/mediaremote-adapter.pl "$app_dir/Contents/Resources/MediaRemote/"

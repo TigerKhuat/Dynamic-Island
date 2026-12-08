@@ -41,10 +41,28 @@ Ad-hoc signing is intended for local development. Distribution to other Macs wil
 - **Charging**: a small indicator appears only while the Mac is connected to power. Green lightning means actively charging; a plug means connected but not charging (for example, charging is paused or the battery is full). The percentage and state come from IOPowerSources. There is no Power tab or battery polling.
 - **Menu bar → Open island / Preview… / Add files…**: open and pin a tab or select files directly.
 - **Menu bar → Reconnect music**: restart the media connection if a player or macOS update interrupts it.
+- **Menu bar → Collect screenshots · 10 seconds**: enable/disable screenshot intake (enabled by default). See the screenshot workflow below.
+- **Menu bar → Open kept screenshots**: find screenshot originals retained by Notch.
 - **Menu bar → Move to active display**: move to the display containing the pointer when the action runs.
 - **Menu bar → Quit Notch**: exit the app.
 
 The initial display is the first screen with a notch, or the primary screen when there is no notch. Screen changes recalculate positioning. Reduce Motion follows the macOS accessibility setting.
+
+## Screenshot shelf
+
+While collection is enabled, ordinary file-based macOS screenshots (⌘⇧3, ⌘⇧4, or Screenshot → Capture) go to Notch first. The shelf briefly opens with a thumbnail and an independent **10s → Desktop** countdown for each image.
+
+- Do nothing: after 10 seconds, the image moves to Desktop and leaves the shelf.
+- Double-click/open the image, choose Copy, press ⌘C on its card, or complete a drag into another app: the image is marked **Kept** and does not auto-save to Desktop.
+- A drag in progress holds delivery so the original cannot move underneath the receiving app. Cancelling the drag or dropping it back into the island resumes the original deadline; it does not count as using the image.
+- Hovering, selecting the Files tab, or showing a file in Finder does not cancel its countdown.
+- Removing an unused image from the shelf hides its card but keeps its pending Desktop delivery. Removing a kept card leaves its original in Notch's storage. Neither action deletes an image.
+
+Notch temporarily changes macOS's screenshot save location and turns off the native floating thumbnail so intake starts promptly. Switching collection off or quitting normally restores the previous screenshot settings and saves remaining unused images to Desktop immediately. A small process-bound recovery helper restores the destination if Notch crashes; pending images are recovered on the next launch. A later manual destination change in Screenshot Options is respected and collection pauses.
+
+Originals and a recovery journal live in `~/Library/Application Support/Notch/Screenshots/`. Kept screenshots survive relaunches; ordinary dropped-file references remain session-only. Desktop name collisions get a suffix and never overwrite existing files. If Desktop access fails, the original stays in Notch and delivery can retry. macOS may request Desktop folder access for this feature.
+
+Clipboard-only screenshots (with Control held) do not create files and bypass this workflow. Screen recording files arriving in the same capture destination pass through to Desktop without a shelf countdown. No Screen Recording permission, screenshot pixels API, keyboard interception, or clipboard monitoring is used to collect screenshots.
 
 ## Structure
 
@@ -58,9 +76,14 @@ Sources/Notch/
   NowPlayingSnapshot.swift      Media metadata, timing, and player capabilities
   NowPlayingService.swift       Streaming metadata and command child processes
   PowerMonitor.swift            System charging events and battery state
+  ScreenshotService.swift       Screenshot intake, deadline and drag handling
+  ScreenshotStore.swift         Owned images, journal and safe Desktop delivery
+  ScreenshotRouting.swift       Reversible system screenshot preferences
+  ShelfFileDragView.swift       Accepted/cancelled drag tracking and file cards
   IslandView.swift              SwiftUI interface and vector artwork
 Tests/NotchTests/                File shelf, power state, and display geometry checks
 Support/Info.plist               Local app bundle configuration
+Support/ScreenshotRecoveryMain.swift  Process-bound preference rollback helper
 scripts/                        Build and launch helpers
 Vendor/MediaRemoteAdapter/      Pinned upstream sources and BSD license
 ```
@@ -84,6 +107,8 @@ bash scripts/build.sh release
 
 Tests cover media snapshot decoding, artwork clearing, source identity, timing after sleep, playback-rate handling, player capabilities, live/disabled seeking, intermediate animation geometry, the file shelf, power state, and display placement. GitHub Actions runs the tests and packages a release build including the native adapter on macOS.
 
+Screenshot tests additionally cover the exact 10-second boundary, per-image deadlines, used-image persistence, cancelled/held drags, name collisions, failed Desktop writes, orphan recovery, setting restoration, and stale recovery-helper leases. These tests use isolated temporary folders and in-memory preferences; they do not change screenshot settings or write to your real Desktop.
+
 Manual checks before expanding scope:
 
 - Rapid enter/exit and pin/unpin: no accidental reopening or stuck panel.
@@ -92,6 +117,8 @@ Manual checks before expanding scope:
 - Music/Spotify/browser playback: title, artist/channel, actual artwork or fallback, pause/resume, seek, and unsupported controls.
 - Music controls and file shelf remain usable without activating the app on hover.
 - Drag multiple files from Finder into the collapsed island, then drag a file back into Finder or another app.
+- Take a screenshot: verify its countdown, auto-save after 10 seconds, and retention after Copy/open/accepted drop.
+- Cancel a screenshot drag, capture several images, quit with pending images, and check restored Screenshot Options.
 - Plug/unplug the actual charger; check the difference between charging and charging paused.
 - No content overlaps the physical camera housing.
 - Move between displays, disconnect an external display, change Spaces, sleep/wake.

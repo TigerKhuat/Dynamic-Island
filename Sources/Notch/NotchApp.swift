@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Observation
 
 @main
 struct NotchApp: App {
@@ -20,6 +21,8 @@ struct NotchApp: App {
             Button("Add files…") { delegate.controller?.model.chooseFiles() }
             Button("Reconnect music") { delegate.controller?.reconnectMusic() }
             Divider()
+            ScreenshotMenu(delegate: delegate)
+            Divider()
             Button("Move to active display") { delegate.controller?.moveToActiveDisplay() }
             Divider()
             Text("Now Playing · local file shelf")
@@ -28,7 +31,22 @@ struct NotchApp: App {
     }
 }
 
+private struct ScreenshotMenu: View {
+    let delegate: AppDelegate
+
+    var body: some View {
+        if let controller = delegate.controller {
+            Toggle("Collect screenshots · 10 seconds", isOn: Binding(
+                get: { controller.model.screenshotsEnabled },
+                set: { controller.setScreenshotCollection($0) }
+            ))
+            Button("Open kept screenshots") { controller.openScreenshotFolder() }
+        }
+    }
+}
+
 @MainActor
+@Observable
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var controller: IslandWindowController?
 
