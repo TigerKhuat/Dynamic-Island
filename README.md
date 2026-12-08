@@ -2,7 +2,7 @@
 
 A native macOS Dynamic Island prototype built with **SwiftUI + AppKit**. Hover over the top-center island to reveal a small control surface; click its header or pin button to keep it open.
 
-This first version explores the interface and interaction. **Music, volume, and battery are simulated.** Music controls do not play audio or control other apps. The focus countdown works locally, but sessions are not persisted after quitting.
+The compact interface includes **demo music, a working temporary file shelf, and real charging status**. Music controls do not play audio or control other apps. Use your Mac's normal keyboard volume controls; the app does not intercept them.
 
 ## Run on your Mac
 
@@ -27,13 +27,16 @@ Ad-hoc signing is intended for local development. Distribution to other Macs wil
 
 ## Try the prototype
 
-- **Hover** over the island: expand it. Move away: collapse after a short delay.
+- **Hover** over the island: expand a panel with about half the area of the original prototype (400 × roughly 206 points on a display without a notch). Move away: collapse after a short delay.
 - **Click the header or pin icon**: keep the island open. Click the pin again to return to hover behavior.
 - **Click the up chevron**: collapse. Escape also collapses while the panel has keyboard focus.
-- **Music**: play/pause the simulated progress, skip between three demo tracks, scrub, and adjust demo volume. No audio is produced.
-- **Focus**: choose 15, 25, or 45 minutes; start, pause, or reset. Choosing a preset resets the current session. A running timer is visible in the compact island.
-- **Power**: simulate plugging in and unplugging the charger. The battery percentage is a fixed demo value.
-- **Menu bar → Open island / Preview…**: open and pin a tab directly.
+- **Music**: play/pause the simulated progress, skip between three demo tracks, and scrub. No audio is produced. There is no volume slider.
+- **Files**: drag files or folders onto the island, even when collapsed. It opens the shelf automatically. Alternatively, click the empty shelf or the plus button to choose files.
+- **Use a file**: drag a card into another app, double-click to open, or use the context menu to show it in Finder. Scroll horizontally when the shelf has more files.
+- **Remove a reference**: use a card's × button, its context menu, or Clear shelf. Original files are never moved or deleted. Duplicate references are ignored.
+- **Temporary storage**: references last until you remove them or quit Notch. They are not copies; moving or deleting a source file can make its reference unavailable.
+- **Charging**: a small indicator appears only while the Mac is connected to power. Green lightning means actively charging; a plug means connected but not charging (for example, charging is paused or the battery is full). The percentage and state come from IOPowerSources. There is no Power tab or battery polling.
+- **Menu bar → Open island / Preview… / Add files…**: open and pin a tab or select files directly.
 - **Menu bar → Move to active display**: move to the display containing the pointer when the action runs.
 - **Menu bar → Quit Notch**: exit the app.
 
@@ -46,9 +49,10 @@ Sources/Notch/
   NotchApp.swift                App lifecycle and menu bar
   IslandWindowController.swift  Non-activating AppKit panel and placement
   IslandGeometry.swift          Notch-aware screen geometry
-  IslandModel.swift             Demo data, presentation state, countdown
+  IslandModel.swift             Demo music, presentation state, file shelf
+  PowerMonitor.swift            System charging events and battery state
   IslandView.swift              SwiftUI interface and vector artwork
-Tests/NotchTests/                Countdown and display geometry checks
+Tests/NotchTests/                File shelf, power state, and display geometry checks
 Support/Info.plist               Local app bundle configuration
 scripts/                        Build and launch helpers
 ```
@@ -62,12 +66,14 @@ bash scripts/test.sh
 bash scripts/build.sh release
 ```
 
-The tests cover countdown pause/resume and sleep recovery, one-time completion, preset resets, and placement on a notched display and an external display with a negative origin. GitHub Actions runs the tests and packages a release build on macOS.
+The tests cover file reference deduplication, keeping original files intact after removal, missing files, file-URL drag-provider loading, connected versus actively charging states, invalid battery capacity, the reduced panel area, and placement on notched and external displays. GitHub Actions runs the tests and packages a release build on macOS.
 
 Manual checks before expanding scope:
 
 - Rapid enter/exit and pin/unpin: no accidental reopening or stuck panel.
-- Music, focus, and power controls remain usable without activating the app on hover.
+- Music controls and file shelf remain usable without activating the app on hover.
+- Drag multiple files from Finder into the collapsed island, then drag a file back into Finder or another app.
+- Plug/unplug the actual charger; check the difference between charging and charging paused.
 - No content overlaps the physical camera housing.
 - Move between displays, disconnect an external display, change Spaces, sleep/wake.
 - Full-screen Safari/video and Reduce Motion enabled.
@@ -75,8 +81,7 @@ Manual checks before expanding scope:
 ## Next
 
 1. Refine animation, hover boundaries, keyboard navigation, and multi-display behavior on physical hardware.
-2. Connect battery events through IOPowerSources.
-3. Prototype Apple Music integration behind a separate media provider.
-4. Add the temporary file shelf, preferences, and opt-in launch at login.
+2. Prototype Apple Music integration behind a separate media provider.
+3. Add preferences and opt-in launch at login.
 
 The prototype does not request Accessibility, Screen Recording, or Automation permissions.

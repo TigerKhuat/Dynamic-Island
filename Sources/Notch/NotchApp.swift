@@ -17,9 +17,11 @@ struct NotchApp: App {
                 }
             }
             Divider()
+            Button("Add files…") { delegate.controller?.model.chooseFiles() }
+            Divider()
             Button("Move to active display") { delegate.controller?.moveToActiveDisplay() }
             Divider()
-            Text("Prototype · simulated music and battery")
+            Text("Demo music · local file shelf")
             Button("Quit Notch") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
         }
     }
@@ -36,6 +38,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        controller?.model.stop()
+        controller?.stop()
     }
 }

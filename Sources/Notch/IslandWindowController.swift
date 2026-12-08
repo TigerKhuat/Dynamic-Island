@@ -7,10 +7,14 @@ final class IslandWindowController: NSObject {
     let model = IslandModel()
     private var panel: IslandPanel?
     private var screenID: NSNumber?
+    private let powerMonitor = PowerMonitor()
 
     override init() {
         super.init()
         model.onPresentationChange = { [weak self] in self?.resize() }
+        powerMonitor.onChange = { [weak model] status, announce in
+            model?.updatePower(status, announce: announce)
+        }
         NotificationCenter.default.addObserver(
             self, selector: #selector(screenConfigurationChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil
@@ -21,6 +25,12 @@ final class IslandWindowController: NSObject {
         guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.screens.first else { return }
         mount(on: screen)
         model.startClock()
+        powerMonitor.start()
+    }
+
+    func stop() {
+        model.stop()
+        powerMonitor.stop()
     }
 
     func open() { model.expand(pin: true) }

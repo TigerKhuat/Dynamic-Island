@@ -1,26 +1,18 @@
-import Foundation
+import AppKit
 import Observation
+import UniformTypeIdentifiers
 
 enum IslandTab: String, CaseIterable, Identifiable {
     case music = "Music"
-    case focus = "Focus"
-    case power = "Power"
-
+    case files = "Files"
     var id: Self { self }
-    var symbol: String {
-        switch self {
-        case .music: "waveform"
-        case .focus: "timer"
-        case .power: "bolt.fill"
-        }
-    }
+    var symbol: String { self == .music ? "waveform" : "tray" }
 }
 
 struct DemoTrack: Equatable {
     let title: String
     let artist: String
     let duration: TimeInterval
-
     static let playlist = [
         DemoTrack(title: "Weightless", artist: "The Night Sessions", duration: 224),
         DemoTrack(title: "Golden Hour", artist: "Sunday Radio", duration: 198),
@@ -28,41 +20,10 @@ struct DemoTrack: Equatable {
     ]
 }
 
-/// Dates are the source of truth: timers remain correct after sleep or a delayed tick.
-struct Countdown {
-    var duration: TimeInterval = 25 * 60
-    private(set) var remaining: TimeInterval = 25 * 60
-    private(set) var deadline: Date?
-
-    var isRunning: Bool { deadline != nil }
-    var progress: Double { duration > 0 ? 1 - remaining / duration : 0 }
-
-    mutating func toggle(at date: Date) {
-        if deadline != nil {
-            update(at: date)
-            deadline = nil
-        } else {
-            if remaining <= 0 { remaining = duration }
-            deadline = date.addingTimeInterval(remaining)
-        }
-    }
-
-    @discardableResult
-    mutating func update(at date: Date) -> Bool {
-        guard let deadline else { return false }
-        remaining = max(0, deadline.timeIntervalSince(date))
-        if remaining == 0 {
-            self.deadline = nil
-            return true
-        }
-        return false
-    }
-
-    mutating func reset(minutes: Int? = nil) {
-        if let minutes { duration = TimeInterval(max(1, minutes) * 60) }
-        remaining = duration
-        deadline = nil
-    }
+struct ShelfFile: Identifiable, Equatable {
+    let url: URL
+    var id: URL { url }
+    var name: String { url.lastPathComponent }
 }
 
 @MainActor @Observable
@@ -73,10 +34,9 @@ final class IslandModel {
     var isPlaying = true
     var trackIndex = 0
     var playback: TimeInterval = 68
-    var volume = 0.65
-    var battery = 82.0
-    var isCharging = true
-    var countdown = Countdown()
+    var power = PowerStatus.disconnected
+    private(set) var files: [ShelfFile] = []
+    var isDropTargeted = false
     var statusMessage: String?
     var reduceMotion = false
 
@@ -87,7 +47,6 @@ final class IslandModel {
     @ObservationIgnored private var lastTick = Date()
 
     var track: DemoTrack { DemoTrack.playlist[trackIndex] }
-    var focusTime: String { Self.timeString(countdown.remaining, roundUp: true) }
     var playbackTime: String { Self.timeString(playback) }
     var remainingTime: String { "−" + Self.timeString(track.duration - playback) }
 
@@ -104,9 +63,6 @@ final class IslandModel {
                 if self.isPlaying {
                     self.playback = min(self.track.duration, self.playback + elapsed)
                     if self.playback >= self.track.duration { self.skipTrack(1) }
-                }
-                if self.countdown.update(at: now) {
-                    self.showMessage("Focus session complete. Take a breath.")
                 }
             }
         }
@@ -135,7 +91,7 @@ final class IslandModel {
     }
 
     func pointerExited() {
-        guard !isPinned else { return }
+        guard !isPinned, !isDropTargeted else { return }
         closeTask?.cancel()
         closeTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(550))
@@ -160,9 +116,77 @@ final class IslandModel {
         lastTick = Date()
     }
 
-    func toggleCharging() {
-        isCharging.toggle()
-        showMessage(isCharging ? "Power connected · \(Int(battery))%" : "Running on battery · \(Int(battery))%")
+    func updatePower(_ status: PowerStatus, announce: Bool) {
+        let justConnected = !power.isConnected && status.isConnected
+        power = status
+        if announce, justConnected {
+            showMessage("Power connected" + (status.percentage.map { " · \($0)%" } ?? ""))
+        }
+    }
+
+    /// Only references are kept. Removing an entry never moves or deletes its source.
+    func addFiles(_ urls: [URL]) {
+        var missing = 0
+        for url in urls where url.isFileURL {
+            let normalized = url.standardizedFileURL.resolvingSymlinksInPath()
+            guard FileManager.default.fileExists(atPath: normalized.path) else {
+                missing += 1
+                continue
+            }
+            if !files.contains(where: { $0.url == normalized }) {
+                files.append(ShelfFile(url: normalized))
+            }
+        }
+        selectedTab = .files
+        expand(pin: true)
+        if missing > 0 { showMessage("Some files are no longer available") }
+    }
+
+    func removeFile(_ file: ShelfFile) { files.removeAll { $0.id == file.id } }
+    func clearFiles() { files.removeAll() }
+
+    func openFile(_ file: ShelfFile) {
+        guard FileManager.default.fileExists(atPath: file.url.path), NSWorkspace.shared.open(file.url) else {
+            showMessage("File unavailable. It may have moved.")
+            return
+        }
+    }
+
+    func chooseFiles() {
+        expand(pin: true)
+        selectedTab = .files
+        let picker = NSOpenPanel()
+        picker.title = "Add files to the temporary shelf"
+        picker.prompt = "Add to shelf"
+        picker.allowsMultipleSelection = true
+        picker.canChooseDirectories = true
+        picker.canChooseFiles = true
+        picker.begin { [weak self] response in
+            guard response == .OK else { return }
+            self?.addFiles(picker.urls)
+        }
+    }
+
+    @discardableResult
+    func receiveFiles(_ providers: [NSItemProvider]) -> Bool {
+        let accepted = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !accepted.isEmpty else { return false }
+        selectedTab = .files
+        expand(pin: true)
+        // Begin loading in the drop callback, as required by NSItemProvider.
+        for provider in accepted {
+            provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { [weak self] data, _ in
+                let url = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+                Task { @MainActor [weak self] in
+                    guard let url, url.isFileURL else {
+                        self?.showMessage("Could not add this file")
+                        return
+                    }
+                    self?.addFiles([url])
+                }
+            }
+        }
+        return true
     }
 
     func showMessage(_ message: String) {
@@ -175,8 +199,8 @@ final class IslandModel {
         }
     }
 
-    static func timeString(_ seconds: TimeInterval, roundUp: Bool = false) -> String {
-        let value = max(0, Int(roundUp ? ceil(seconds) : floor(seconds)))
+    static func timeString(_ seconds: TimeInterval) -> String {
+        let value = max(0, Int(floor(seconds)))
         return String(format: "%d:%02d", value / 60, value % 60)
     }
 }
