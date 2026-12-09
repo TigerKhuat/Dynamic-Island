@@ -124,6 +124,8 @@ Install Notch in `/Applications`, then choose **Set up YouTube Skip Ad…** from
 
 The extension grants access only to `https://www.youtube.com/*`, `nativeMessaging`, and a reconnect alarm. It sends current video ID/title, document nonce, play state and skip availability to Notch; it counts other audible tabs without reading their URLs or titles. There is no server, remote endpoint, history access, cookie access, or ad-network filtering. The native host accepts only this extension’s pinned origin. A private local directory (0700, JSON files 0600) carries bounded messages; state expires after four seconds, commands after three. Duplicate requests, stale documents, ambiguous matching tabs and unrelated players fail closed. A unique audible YouTube tab can be used when an ad replaces the media title; other audible tabs disable that fallback.
 
+Extension 0.1.1 follows YouTube playlist/SPA navigation using Chrome’s current tab URL, even when the content script sender retains its original URL or navigation-finish is delayed by a preroll ad.
+
 The content script checks YouTube’s real player and visible enabled skip controls again at click time. YouTube can change its DOM; an unrecognized control stays unavailable until the extension is updated. Reload the extension from Chrome’s Extensions page after a Notch extension update. Remove the extension there to disconnect it; the setup manifest and extension folder can also be removed from the paths above.
 
 Validation uses DOM and Chrome API fixtures plus native framing/selection tests. A live skippable ad must still be checked in Chrome; tests cannot guarantee that an ad is served to a particular account or video.

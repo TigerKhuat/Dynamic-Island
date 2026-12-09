@@ -1,9 +1,12 @@
 (() => {
-  let documentID = crypto.randomUUID(), navigating = false, inFlight = false;
+  let documentID = crypto.randomUUID(), lastURL = location.href, inFlight = false;
   function context() {
+    // YouTube can defer its navigation-finish event until after a preroll ad.
+    // Track the actual URL every heartbeat rather than suspending ad detection.
+    if (lastURL !== location.href) { lastURL = location.href; documentID = crypto.randomUUID(); }
     const url = new URL(location.href);
     const videoID = url.pathname === '/watch' ? url.searchParams.get('v') : null;
-    if (navigating || !/^[A-Za-z0-9_-]{11}$/.test(videoID || '')) return null;
+    if (!/^[A-Za-z0-9_-]{11}$/.test(videoID || '')) return null;
     const player = document.getElementById('movie_player');
     const video = player?.querySelector('video');
     return { videoID, documentID, title: (document.title || '').replace(/ - YouTube$/, '').slice(0, 400),
@@ -37,8 +40,8 @@
     }, 350);
     return true;
   });
-  document.addEventListener('yt-navigate-start', () => { navigating = true; documentID = crypto.randomUUID(); report(); });
-  document.addEventListener('yt-navigate-finish', () => { navigating = false; report(); });
+  document.addEventListener('yt-navigate-start', () => { documentID = crypto.randomUUID(); report(); });
+  document.addEventListener('yt-navigate-finish', report);
   const observer = new MutationObserver(report);
   // Observe the player itself; keep the observer attached across SPA player replacement.
   let watched;
