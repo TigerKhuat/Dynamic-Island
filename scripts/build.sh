@@ -19,6 +19,13 @@ xcrun swiftc -O -swift-version 6 -target "$(uname -m)-apple-macosx14.0" \
     Sources/Notch/ScreenshotRouting.swift Support/ScreenshotRecoveryMain.swift \
     -o "$app_dir/Contents/MacOS/NotchScreenshotRecovery"
 codesign --force --sign - "$app_dir/Contents/MacOS/NotchScreenshotRecovery"
+xcrun swiftc -O -swift-version 6 -target "$(uname -m)-apple-macosx14.0" \
+    -module-cache-path "$CLANG_MODULE_CACHE_PATH" \
+    Sources/Notch/YouTubeProtocol.swift Support/YouTubeHostMain.swift \
+    -o "$app_dir/Contents/MacOS/NotchYouTubeHost"
+codesign --force --sign - "$app_dir/Contents/MacOS/NotchYouTubeHost"
+mkdir -p "$app_dir/Contents/Resources/YouTubeExtension"
+cp BrowserExtension/* "$app_dir/Contents/Resources/YouTubeExtension/"
 bash scripts/build-media.sh "$app_dir/Contents/Frameworks/MediaRemoteAdapter.framework"
 mkdir -p "$app_dir/Contents/Resources/MediaRemote"
 cp Vendor/MediaRemoteAdapter/bin/mediaremote-adapter.pl "$app_dir/Contents/Resources/MediaRemote/"

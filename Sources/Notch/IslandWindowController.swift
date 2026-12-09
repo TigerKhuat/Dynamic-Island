@@ -9,6 +9,7 @@ final class IslandWindowController: NSObject {
     private var screenID: NSNumber?
     private let powerMonitor = PowerMonitor()
     private let music = NowPlayingService()
+    private let youtube = YouTubeAdBridge()
     private let screenshots = ScreenshotService()
     private var surfaceView: IslandSurfaceView?
     private var motionTimer: Timer?
@@ -47,6 +48,7 @@ final class IslandWindowController: NSObject {
         model.startClock()
         powerMonitor.start()
         music.start()
+        youtube.start(model: model)
         screenshots.start()
     }
 
@@ -54,10 +56,12 @@ final class IslandWindowController: NSObject {
         model.stop()
         powerMonitor.stop()
         music.stop()
+        youtube.stop()
         screenshots.stop()
         motionTimer?.invalidate()
     }
 
+    func prepareYouTubeExtension() { youtube.prepareExtension() }
     func reconnectMusic() { music.start() }
     func setScreenshotCollection(_ enabled: Bool) { screenshots.setEnabled(enabled) }
     func openScreenshotFolder() { screenshots.openFolder() }

@@ -20,6 +20,7 @@ struct NotchApp: App {
             Divider()
             Button("Add files…") { delegate.controller?.model.chooseFiles() }
             Button("Reconnect music") { delegate.controller?.reconnectMusic() }
+            Button("Set up YouTube Skip Ad…") { delegate.controller?.prepareYouTubeExtension() }
             Divider()
             ScreenshotMenu(delegate: delegate)
             LaunchAtLoginMenu(controller: delegate.loginItems)
@@ -31,6 +32,7 @@ struct NotchApp: App {
         }
         .commands {
             CommandGroup(after: .appInfo) {
+                Button("Set up YouTube Skip Ad…") { delegate.controller?.prepareYouTubeExtension() }
                 LaunchAtLoginMenu(controller: delegate.loginItems)
                 Divider()
             }

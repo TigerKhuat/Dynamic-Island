@@ -110,16 +110,29 @@ The panel's actual frame expands and collapses with the interface, rather than l
 
 ## Music integration
 
-Notch bundles [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) at the revision recorded in [PROVENANCE.md](Vendor/MediaRemoteAdapter/PROVENANCE.md). The app starts its local Perl entry point with the source-built framework, consumes complete newline-delimited JSON snapshots, and sends validated player commands through separate short-lived child processes. There is no polling subprocess per second, synthetic media-key injection, browser extension, Automation request, or Accessibility permission.
+Notch bundles [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) at the revision recorded in [PROVENANCE.md](Vendor/MediaRemoteAdapter/PROVENANCE.md). The app starts its local Perl entry point with the source-built framework, consumes complete newline-delimited JSON snapshots, and sends validated player commands through separate short-lived child processes. Music playback uses no polling subprocess per second, synthetic media-key injection, Automation request, or Accessibility permission. The optional YouTube Skip Ad extension below is separate from ordinary playback.
 
 The helper uses private MediaRemote APIs. Compatibility depends on macOS and on the player publishing metadata and commands; it is not an App Store integration. A player may omit artwork, artist, duration, next/previous, or seek support. Metadata stays on the Mac. The app estimates the live position from the player's timestamp and rate, and resynchronizes on updates. Child processes stop with the app; failures reconnect with bounded backoff and commands have timeouts.
 
 For local development, the terminal sandbox may prevent access to the system media service even when the packaged app works. Do not interpret a sandboxed helper's empty metadata as proof that nothing is playing.
 
+## YouTube Skip Ad (Chrome)
+
+Version 0.6 adds an optional **Skip Ad** pill beside the track title. It appears only while a fresh YouTube tab reports an available native skip button and the current Now Playing source is Google Chrome. Play/Pause stays centered. Clicking sends one request to that exact tab/video/document without activating Chrome. Non-skippable ads and countdowns do not offer the action. This does not block, speed up, seek past, or automatically skip ads.
+
+Install Notch in `/Applications`, then choose **Set up YouTube Skip Ad…** from its menu. This prepares the bundled extension at `~/Library/Application Support/Notch/YouTubeExtension` and the Chrome native-host manifest at `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tigerkhuat.notch.youtube.json`. In `chrome://extensions`, enable Developer mode, choose **Load unpacked**, select that extension folder, and reload your YouTube tabs. Chrome may warn that this is an unpacked developer extension. Installation is optional; normal music controls work independently. Safari, Edge, Firefox, Shorts, embeds, and YouTube Music are not supported by this first version.
+
+The extension grants access only to `https://www.youtube.com/*`, `nativeMessaging`, and a reconnect alarm. It sends current video ID/title, document nonce, play state and skip availability to Notch; it counts other audible tabs without reading their URLs or titles. There is no server, remote endpoint, history access, cookie access, or ad-network filtering. The native host accepts only this extension’s pinned origin. A private local directory (0700, JSON files 0600) carries bounded messages; state expires after four seconds, commands after three. Duplicate requests, stale documents, ambiguous matching tabs and unrelated players fail closed. A unique audible YouTube tab can be used when an ad replaces the media title; other audible tabs disable that fallback.
+
+The content script checks YouTube’s real player and visible enabled skip controls again at click time. YouTube can change its DOM; an unrecognized control stays unavailable until the extension is updated. Reload the extension from Chrome’s Extensions page after a Notch extension update. Remove the extension there to disconnect it; the setup manifest and extension folder can also be removed from the paths above.
+
+Validation uses DOM and Chrome API fixtures plus native framing/selection tests. A live skippable ad must still be checked in Chrome; tests cannot guarantee that an ad is served to a particular account or video.
+
 ## Validation
 
 ```bash
 bash scripts/test.sh
+node --test Tests/BrowserExtension/*.test.cjs
 bash scripts/build.sh release
 ```
 

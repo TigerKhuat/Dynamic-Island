@@ -28,6 +28,9 @@ final class IslandModel {
     private(set) var artwork: NSImage?
     var playback: TimeInterval = 0
     var isScrubbing = false
+    var canSkipAd = false
+    var isSkippingAd = false
+    @ObservationIgnored var onSkipAd: (() -> Void)?
     var isCommandPending = false
     var musicAvailability: String? = "Connecting to music…"
     var power = PowerStatus.disconnected

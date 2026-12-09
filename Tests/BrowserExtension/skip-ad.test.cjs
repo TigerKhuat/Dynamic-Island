@@ -1,0 +1,93 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const source = name => fs.readFileSync(path.join(__dirname, '../../BrowserExtension', name), 'utf8');
+
+function fixture({ ad = true, visible = true, disabled = false, countdown = false } = {}) {
+  let clicks = 0, active = true, listener, documentID;
+  const button = {
+    matches: () => true, disabled, getAttribute: () => null,
+    getBoundingClientRect: () => ({ width: visible ? 100 : 0, height: 30 }),
+    querySelector: () => countdown ? {} : null, textContent: 'Skip Ad', isConnected: true,
+    click() { clicks++; active = false; this.isConnected = false; }
+  };
+  const player = {
+    classList: { contains: () => ad && active }, querySelectorAll: () => [button],
+    querySelector: () => ({ paused: false, ended: false })
+  };
+  const sandbox = { console, URL, Date, crypto: require('node:crypto').webcrypto,
+    location: { href: 'https://www.youtube.com/watch?v=abcdefghijk' },
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', pointerEvents: 'auto' }),
+    document: { getElementById: () => player, title: 'Music - YouTube', addEventListener() {} },
+    chrome: { runtime: { onMessage: { addListener(fn) { listener = fn; } },
+      sendMessage(m) { documentID = m.state?.documentID; return Promise.resolve(); } } },
+    MutationObserver: class { observe() {} disconnect() {} },
+    setTimeout(fn, ms) { if (ms === 350) fn(); return 1; }, setInterval() {}
+  };
+  vm.createContext(sandbox); vm.runInContext(source('ad-detector.js'), sandbox);
+  vm.runInContext(source('content.js'), sandbox);
+  return { sandbox, player, clicks: () => clicks,
+    skip(overrides = {}) { let result; listener({ kind: 'skip', documentID: documentID?.toUpperCase(), videoID: 'abcdefghijk', expiresAt: Date.now()/1000+3, ...overrides }, {}, r => { result = r; }); return result; } };
+}
+test('never clicks automatically; one explicit request clicks native control once', () => {
+  const f = fixture(); assert.equal(f.clicks(), 0);
+  assert.equal(f.skip().success, true); assert.equal(f.clicks(), 1);
+  assert.equal(f.skip().success, false); assert.equal(f.clicks(), 1);
+});
+for (const options of [{ ad: false }, { visible: false }, { disabled: true }, { countdown: true }]) {
+  test(`does not skip when unavailable: ${JSON.stringify(options)}`, () => {
+    const f = fixture(options); assert.equal(f.skip().success, false); assert.equal(f.clicks(), 0);
+  });
+}
+test('stale document, wrong video and expired request do not click', () => {
+  const f = fixture();
+  for (const command of [{ documentID: require('node:crypto').randomUUID() }, { videoID: 'other-video' }, { expiresAt: 0 }]) {
+    assert.equal(f.skip(command).success, false);
+  }
+  assert.equal(f.clicks(), 0);
+});
+test('extension has only YouTube host and bounded native messaging permissions', () => {
+  const m = JSON.parse(source('manifest.json'));
+  assert.deepEqual(m.host_permissions, ['https://www.youtube.com/*']);
+  assert.deepEqual(m.permissions.sort(), ['alarms', 'nativeMessaging']);
+  assert.equal(m.content_scripts[0].all_frames, false);
+});
+
+function backgroundFixture() {
+  let messageListener, commandListener, count = 0, lastCommand;
+  const output = [];
+  const port = { onDisconnect: { addListener() {} }, onMessage: { addListener(f) { commandListener = f; } }, postMessage(m) { output.push(m); } };
+  const sandbox = { URL, Date, setInterval() {}, chrome: {
+    runtime: { id: 'fixture', connectNative: () => port, onMessage: { addListener(f) { messageListener = f; } } },
+    tabs: { query: async () => [{ id: 7 }], get: async () => ({ url: 'https://www.youtube.com/watch?v=abcdefghijk' }),
+      sendMessage: async (_id, command, options) => { count++; lastCommand = { command, options }; return { success: true }; },
+      onRemoved: { addListener() {} } },
+    alarms: { create() {}, onAlarm: { addListener() {} } }
+  } };
+  vm.createContext(sandbox); vm.runInContext(source('background.js'), sandbox);
+  const documentID = require('node:crypto').randomUUID();
+  const sender = { id: 'fixture', frameId: 0, tab: { id: 7 }, url: 'https://www.youtube.com/watch?v=abcdefghijk' };
+  const state = { videoID: 'abcdefghijk', documentID, title: 'Music', playing: true, skippable: true };
+  return { output, count: () => count, last: () => lastCommand,
+    status(overrides = {}) { messageListener({ kind: 'status', state }, { ...sender, ...overrides }); },
+    command(overrides = {}) { return commandListener({ kind: 'skip', requestID: require('node:crypto').randomUUID(), tabID: 7,
+      videoID: state.videoID, documentID: documentID.toUpperCase(), expiresAt: Date.now()/1000+3, ...overrides }); }
+  };
+}
+test('background routes to main frame once, accepts native UUID casing, returns result', async () => {
+  const f = backgroundFixture(); f.status();
+  const requestID = require('node:crypto').randomUUID();
+  await f.command({ requestID }); await f.command({ requestID });
+  assert.equal(f.count(), 1); assert.equal(f.last().options.frameId, 0);
+  assert.ok(f.output.some(m => m.kind === 'result' && m.requestID === requestID && m.success));
+});
+test('background refuses commands for changed video/document or untrusted frame', async () => {
+  const f = backgroundFixture(); f.status({ frameId: 1 }); await f.command(); assert.equal(f.count(), 0);
+  f.status();
+  await f.command({ documentID: require('node:crypto').randomUUID() });
+  await f.command({ videoID: 'otherVideo1' });
+  await f.command({ expiresAt: 0 });
+  assert.equal(f.count(), 0);
+});

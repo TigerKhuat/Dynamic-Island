@@ -7,8 +7,8 @@
     <key>CFBundleIdentifier</key><string>com.tigerkhuat.notch</string>
     <key>CFBundleExecutable</key><string>Notch</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.5.0</string>
-    <key>CFBundleVersion</key><string>5</string>
+    <key>CFBundleShortVersionString</key><string>0.6.0</string>
+    <key>CFBundleVersion</key><string>6</string>
     <key>CFBundleIconFile</key><string>AppIcon.icns</string>
     <key>NSDesktopFolderUsageDescription</key><string>Notch saves screenshots you have not used to your Desktop after 10 seconds.</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>

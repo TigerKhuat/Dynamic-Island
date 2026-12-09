@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Notch \u00b7 YouTube Skip Ad",
+  "version": "0.1.0",
+  "description": "Show YouTube\u2019s available Skip Ad action in Notch. Only skips when you click.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn0FHnLNWNIJ0vO+JhHVYjONJBoQEAXJ7e1BsFnuQ4vV38J+va5C0O5wMjzZCTjJgLsdJ6Hr4X8NKa0nN9ilYEq5I+mfsoecjOxpy/DmLWmmJXl37ZqV2mc+vPIb1PaRF6J+V5FMYWuMRX+9+H94H/yZoKEwJPscaTe1JZKiVhSo1voBzbNjKKz52FZXZS5N1rhI5I4fO0rORRmsdkRHNVYxgbMMKz3Kw+nAOIhL+eJAqgyKeXyfQMWTU/4gYKj2ECl3DR1Xp2kZt0FUGcbAvaZDO+BRFkhtjA0KkPGezF9DEZuArPvAyPkzZHGQi4c1xHRocIYqX6XQ9UcQsDHXl3wIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "ad-detector.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

@@ -152,6 +152,18 @@ struct IslandView: View {
                             Text(model.trackSubtitle).font(.system(size: 10)).foregroundStyle(muted).lineLimit(1)
                         }
                         Spacer(minLength: 0)
+                        if model.canSkipAd || model.isSkippingAd {
+                            Button { model.onSkipAd?() } label: {
+                                Text(model.isSkippingAd ? "Skipping…" : "Skip Ad")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .padding(.horizontal, 9).frame(height: 26)
+                                    .background(accent.opacity(0.14), in: Capsule())
+                                    .foregroundStyle(accent)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(model.isSkippingAd || !model.canSkipAd)
+                            .help("Skip the available YouTube ad without switching tabs")
+                        }
                     }.padding(.horizontal, 6)
                     // This whole row is centered, independent of cover art and title width.
                     HStack(spacing: 20) {
