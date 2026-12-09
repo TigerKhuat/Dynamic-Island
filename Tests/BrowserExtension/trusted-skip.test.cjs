@@ -6,7 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 function fixture({ allowed = true, currentURL = 'https://www.youtube.com/watch?v=abcdefghijk', point, attachFails = false,
-    navigateAfterAttach = false, pointMoves = false, confirmation = true, releaseFails = false } = {}) {
+    navigateAfterAttach = false, pointMoves = false, confirmation = true, releaseFails = false, messageFails = false } = {}) {
   const calls = [];
   let attached = false, prepares = 0, releases = 0;
   const command = { kind: 'skip', requestID: crypto.randomUUID(), tabID: 9, videoID: 'abcdefghijk', documentID: crypto.randomUUID(), expiresAt: Date.now()/1000+3 };
@@ -16,6 +16,7 @@ function fixture({ allowed = true, currentURL = 'https://www.youtube.com/watch?v
       get: async id => { calls.push(['get', id]); return { url: attached && navigateAfterAttach ? 'https://example.com/' : currentURL }; },
       sendMessage: async (id, message, options) => {
         calls.push(['message', id, message.kind, options]);
+        if (messageFails) throw Error('Could not establish connection. Receiving end does not exist.');
         if (message.kind === 'prepareSkip') {
           prepares++;
           return point || { ready: true, x: pointMoves && prepares > 1 ? 201 : 200, y: 250, viewportWidth: 1000, viewportHeight: 800 };
@@ -72,4 +73,19 @@ test('releases a pressed mouse after an error, detaches, never presses twice', a
 test('expired native command cannot attach or click', async () => {
   const f = fixture(); assert.equal((await f.run({ expiresAt: 0 })).success, false);
   assert.equal(f.calls.length, 0);
+});
+
+test('routes commands to the exact Chrome document when available', async () => {
+  const f = fixture(), documentId = crypto.randomUUID();
+  assert.equal((await f.run({ browserDocumentID: documentId })).success, true);
+  const messages = f.calls.filter(c => c[0] === 'message');
+  assert.ok(messages.every(c => c[3].documentId === documentId && !('frameId' in c[3])));
+});
+test('message failures report the precise stage and detach without clicking', async () => {
+  const f = fixture({ messageFails: true }), result = await f.run();
+  assert.equal(result.success, false);
+  assert.match(result.reason, /^prepare:Could not establish connection/);
+  assert.ok(Buffer.byteLength(result.reason) <= 80);
+  assert.equal(f.calls.filter(c => c[0] === 'input').length, 0);
+  assert.equal(f.calls.filter(c => c[0] === 'detach').length, 1);
 });

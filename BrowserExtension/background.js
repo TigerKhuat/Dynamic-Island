@@ -24,7 +24,7 @@ function connect() {
         if (state && Date.now() - state.time < 3000 && state.videoID === command.videoID &&
             state.documentID.toLowerCase() === command.documentID.toLowerCase() && state.skippable && youtubeWatch(tab.url) && new URL(tab.url).searchParams.get('v') === command.videoID) {
           const reliable = await chrome.permissions.contains({ permissions: ['debugger'] });
-          const result = reliable ? await NotchTrustedSkip.run(command) :
+          const result = reliable ? await NotchTrustedSkip.run({ ...command, browserDocumentID: state.browserDocumentID }) :
             await chrome.tabs.sendMessage(command.tabID, command, { frameId: 0 });
           success = result?.success === true;
           reason = success ? 'skipped' : (reliable ? result?.reason || 'click-not-confirmed' : 'permission-required');
@@ -60,7 +60,8 @@ async function receiveStatus(message, sender) {
     if (youtubeWatch(tab.url) && s && validID(s.videoID) && new URL(tab.url).searchParams.get('v') === s.videoID && validUUID(s.documentID) &&
         typeof s.title === 'string' && s.title.length <= 400 && typeof s.skippable === 'boolean' && typeof s.playing === 'boolean') {
       states.set(tabID, { videoID: s.videoID, documentID: s.documentID, title: s.title,
-        skippable: s.skippable, playing: s.playing, time: Date.now() });
+        skippable: s.skippable, playing: s.playing, time: Date.now(),
+        browserDocumentID: validUUID(sender.documentId) ? sender.documentId : undefined });
     } else states.delete(tabID);
   } catch { if (revisions.get(tabID) === revision) states.delete(tabID); }
   await sendState();
