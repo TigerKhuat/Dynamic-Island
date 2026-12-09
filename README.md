@@ -1,12 +1,33 @@
 # Notch
 
-A native macOS Dynamic Island prototype built with **SwiftUI + AppKit**. Hover over the top-center island to reveal a small control surface; click its header or pin button to keep it open.
+Ứng dụng Dynamic Island dành cho macOS, được xây dựng bằng **SwiftUI + AppKit**. Rê chuột vào vùng island ở giữa mép trên màn hình để mở bảng điều khiển; bấm tiêu đề hoặc biểu tượng ghim để giữ bảng luôn mở.
 
-The compact interface includes **real Now Playing controls, a temporary file shelf, and charging status**. Music follows the active player reported by macOS, including Music, Spotify, and browser media such as YouTube. Use your Mac's normal keyboard volume controls; the app does not intercept them.
+Notch có **điều khiển nhạc thật, khay file tạm, tiếp nhận ảnh chụp màn hình và trạng thái sạc**. Ứng dụng chạy trên thanh menu, không xuất hiện trong Dock.
 
-## Run on your Mac
+Phiên bản hiện tại: **Notch 0.7.0** · Tiện ích Chrome: **Notch · YouTube Skip Ad 0.2.1**.
 
-Requires **macOS 14+** and **Swift 6.0+** (Xcode or Apple Command Line Tools). The MediaRemote adapter is vendored as source and built with Apple's clang; no Homebrew, CMake, backend, account, or API key is needed.
+## Tính năng
+
+- **Island mở/thu gọn:** giao diện nhỏ gọn, chuyển động bám sát mép trên màn hình và chừa khoảng trống cho camera.
+- **Nhạc đang phát:** lấy dữ liệu Now Playing của macOS từ Music, Spotify và nội dung phát trong trình duyệt, bao gồm YouTube.
+- **Điều khiển nhạc:** Play/Pause đặt chính giữa, chuyển bài và tua khi trình phát hỗ trợ. Thanh tiến trình cùng thời gian đã phát/còn lại có độ tương phản cao. Âm lượng được điều chỉnh bằng bàn phím Mac.
+- **Ảnh bìa thật:** dùng ảnh do trình phát cung cấp qua macOS. Với YouTube, đây thường là ảnh thu nhỏ của video nếu trình duyệt công bố ảnh đó. Khi không có ảnh, Notch hiển thị biểu tượng nốt nhạc.
+- **Khay file tạm:** kéo file hoặc thư mục vào island, sau đó kéo sang ứng dụng khác, mở hoặc tìm trong Finder.
+- **Ảnh chụp màn hình:** ảnh mới xuất hiện trong khay tạm; sau 10 giây, ảnh chưa được sử dụng mới chuyển ra Màn hình nền.
+- **Trạng thái sạc:** chỉ hiển thị khi cắm nguồn, phân biệt đang sạc với đã cắm nhưng tạm dừng sạc.
+- **Tự khởi động khi đăng nhập:** sử dụng cơ chế đăng ký ứng dụng của macOS.
+- **YouTube Skip Ad:** tiện ích Chrome đi kèm cho phép bấm bỏ qua quảng cáo từ Notch khi YouTube đã hiện nút bỏ qua.
+
+## Yêu cầu
+
+- **macOS 14 trở lên**.
+- **Swift 6.0 trở lên**, thông qua Xcode hoặc Apple Command Line Tools, để biên dịch từ mã nguồn.
+- **Node.js 22 trở lên** nếu chạy bộ kiểm thử tiện ích Chrome.
+- Google Chrome nếu sử dụng YouTube Skip Ad.
+
+Bộ chuyển đổi MediaRemote được lưu sẵn dưới dạng mã nguồn và biên dịch bằng clang của Apple. Không cần Homebrew, CMake, máy chủ, tài khoản riêng hay API key để chạy Notch.
+
+## Biên dịch và chạy
 
 ```bash
 git clone https://github.com/TigerKhuat/Dynamic-Island.git
@@ -14,127 +35,190 @@ cd Dynamic-Island
 bash scripts/run.sh
 ```
 
-The script compiles the executable and media adapter, packages and ad-hoc signs `dist/Notch.app`, then opens it. The app lives in the menu bar and does not appear in the Dock. Open `Package.swift` in Xcode for editing; use the packaged app for music, since it includes the adapter resources and framework. Restart an already-running Notch after rebuilding.
+Script sẽ biên dịch ứng dụng và bộ chuyển đổi nhạc, đóng gói, ký cục bộ rồi mở `dist/Notch.app`. Có thể mở `Package.swift` bằng Xcode để chỉnh sửa mã nguồn. Khi thử tính năng nhạc, hãy chạy bản `.app` đã đóng gói vì bản này chứa đầy đủ framework và tài nguyên đi kèm.
 
-For an optimized local build:
+Để tạo bản tối ưu:
 
 ```bash
 bash scripts/build.sh release
 open dist/Notch.app
 ```
 
-Ad-hoc signing is intended for local development. Distribution to other Macs will need Developer ID signing and notarization.
+Thoát bản Notch đang chạy trước khi thay thế hoặc mở bản vừa biên dịch. Chữ ký ad-hoc phục vụ phát triển cục bộ; phân phối sang máy Mac khác cần xử lý ký Developer ID và công chứng ứng dụng với Apple.
 
-To use Notch like a normal installed Mac app, move the built `Notch.app` into
-`/Applications` and launch that copy. The app bundle includes its icon and helper
-resources. Quit the running copy before replacing it with a newer build.
+### Cài vào Applications
 
-## Try the prototype
+Sau khi biên dịch, chuyển `dist/Notch.app` vào `/Applications`, rồi mở bản trong thư mục đó. Toàn bộ biểu tượng, framework và chương trình phụ trợ nằm trong gói ứng dụng.
 
-- **Hover** over the island: expand a panel with about half the area of the original prototype (400 × roughly 206 points on a display without a notch). Move away: collapse after a short delay.
-- **Click the header or pin icon**: keep the island open. Click the pin again to return to hover behavior.
-- **Click the up chevron**: collapse. Escape also collapses while the panel has keyboard focus.
-- **Music**: open a player or browser video, then use the centered Play/Pause button, previous/next, and seek bar. Controls follow the capabilities reported by that player. Unsupported skipping/seeking is disabled; live streams do not have a seek bar. There is no volume slider.
-- **Progress and layout**: the centered transport row stays fixed independently of the larger, inset artwork. A high-contrast progress track and elapsed/remaining labels remain readable even when seeking is unavailable.
-- **Artwork**: uses the actual artwork/thumbnail supplied through macOS Now Playing. YouTube artwork is the video's thumbnail when the browser publishes it. If no artwork is supplied, a music-note placeholder appears. Notch does not scrape tabs or download guessed thumbnails.
-- **Playback status**: title, artist/channel, app name, pause state, duration, and elapsed time follow the active Now Playing session. Paused media stays paused. With no active session the app displays Nothing playing, without demo tracks.
-- **Files**: drag files or folders onto the island, even when collapsed. It opens the shelf automatically. Alternatively, click the empty shelf or the plus button to choose files.
-- **Use a file**: drag a card into another app, double-click to open, or use the context menu to show it in Finder. Scroll horizontally when the shelf has more files.
-- **Remove a reference**: use a card's × button, its context menu, or Clear shelf. Original files are never moved or deleted. Duplicate references are ignored.
-- **Temporary storage**: references last until you remove them or quit Notch. They are not copies; moving or deleting a source file can make its reference unavailable.
-- **Charging**: a small indicator appears only while the Mac is connected to power. Green lightning means actively charging; a plug means connected but not charging (for example, charging is paused or the battery is full). The percentage and state come from IOPowerSources. There is no Power tab or battery polling.
-- **Menu bar → Open island / Preview… / Add files…**: open and pin a tab or select files directly.
-- **Menu bar → Reconnect music**: restart the media connection if a player or macOS update interrupts it.
-- **Notch menu → Launch at login**: register the installed app to open after you sign in to your Mac. This option is also available in the menu bar extra. If macOS asks for approval, use **Approve in Login Items…**. Turn it off here or in System Settings → General → Login Items to stop automatic launch.
-- **Menu bar → Collect screenshots · 10 seconds**: enable/disable screenshot intake (enabled by default). See the screenshot workflow below.
-- **Menu bar → Open kept screenshots**: find screenshot originals retained by Notch.
-- **Menu bar → Move to active display**: move to the display containing the pointer when the action runs.
-- **Menu bar → Quit Notch**: exit the app.
+### Tự mở cùng máy Mac
 
-The initial display is the first screen with a notch, or the primary screen when there is no notch. Screen changes recalculate positioning. Reduce Motion follows the macOS accessibility setting.
+Trong menu **Notch**, bật **Launch at login**. Tùy chọn này cũng có trong menu biểu tượng Notch trên thanh menu. Nếu macOS yêu cầu duyệt, chọn **Approve in Login Items…**.
 
-Launch at login uses Apple's `SMAppService.mainApp` and the current macOS
-registration status, with no custom launch agent. It is available when Notch is
-installed in `/Applications` or the user's `Applications` folder. It starts the
-menu bar utility after login, not before the login screen.
+Ứng dụng sử dụng `SMAppService.mainApp`, không tạo LaunchAgent riêng. Notch cần được đặt trong `/Applications` hoặc thư mục `Applications` của người dùng. Ứng dụng tự mở sau khi đăng nhập; không chạy trước màn hình đăng nhập. Có thể tắt tùy chọn trong Notch hoặc Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập.
 
-The app icon is generated from [Assets/AppIcon/notch-logo.png](Assets/AppIcon/notch-logo.png).
-The built-in ImageGen prompt and provenance are recorded in
-[Assets/AppIcon/README.md](Assets/AppIcon/README.md). `scripts/build-icon.sh` creates
-the standard 16–1024 px macOS icon representations and packages `AppIcon.icns`.
-When building inside a restricted agent sandbox, `iconutil` may need to run
-outside the sandbox to access macOS Icon Services.
+## Sử dụng island
 
-## Screenshot shelf
+| Thao tác | Kết quả |
+| --- | --- |
+| Rê chuột vào island | Mở bảng điều khiển; rời chuột sẽ thu gọn sau một khoảng trễ ngắn. |
+| Bấm tiêu đề hoặc biểu tượng ghim | Giữ island mở; bấm lại biểu tượng ghim để trở về chế độ mở theo chuột. |
+| Bấm mũi tên hướng lên | Thu gọn island. Phím Escape cũng có tác dụng khi bảng đang nhận bàn phím. |
+| Chọn **Music** | Hiển thị nhạc, ảnh bìa và các nút điều khiển của trình phát hiện tại. |
+| Chọn **Files** | Mở khay file tạm; bấm dấu **+** hoặc vùng khay trống để chọn file. |
+| Kéo file vào island đang thu gọn | Tự mở khay và thêm file. |
 
-While collection is enabled, ordinary file-based macOS screenshots (⌘⇧3, ⌘⇧4, or Screenshot → Capture) go to Notch first. The shelf briefly opens with a thumbnail and an independent **10s → Desktop** countdown for each image.
+Bảng mở có diện tích khoảng một nửa thiết kế ban đầu, khoảng **400 × 206 point** trên màn hình không có notch. Vị trí ban đầu ưu tiên màn hình có notch, hoặc màn hình chính nếu không có notch. Khi cấu hình màn hình thay đổi, vị trí được tính lại. Hiệu ứng chuyển động tuân theo tùy chọn **Giảm chuyển động** của macOS.
 
-- Do nothing: after 10 seconds, the image moves to Desktop and leaves the shelf.
-- Double-click/open the image, choose Copy, press ⌘C on its card, or complete a drag into another app: the image is marked **Kept** and does not auto-save to Desktop.
-- A drag in progress holds delivery so the original cannot move underneath the receiving app. Cancelling the drag or dropping it back into the island resumes the original deadline; it does not count as using the image.
-- Hovering, selecting the Files tab, or showing a file in Finder does not cancel its countdown.
-- Removing an unused image from the shelf hides its card but keeps its pending Desktop delivery. Removing a kept card leaves its original in Notch's storage. Neither action deletes an image.
+### Nhạc và trạng thái sạc
 
-Notch temporarily changes macOS's screenshot save location and turns off the native floating thumbnail so intake starts promptly. Switching collection off or quitting normally restores the previous screenshot settings and saves remaining unused images to Desktop immediately. A small process-bound recovery helper restores the destination if Notch crashes; pending images are recovered on the next launch. A later manual destination change in Screenshot Options is respected and collection pauses.
+Tên bài, nghệ sĩ/kênh, ứng dụng nguồn, trạng thái phát/tạm dừng và thời lượng lấy từ phiên Now Playing đang hoạt động. Không có phiên phát thì hiển thị **Nothing playing**, không dùng bài hát giả. Notch giữ nguyên trạng thái tạm dừng cho đến khi có thao tác phát.
 
-Originals and a recovery journal live in `~/Library/Application Support/Notch/Screenshots/`. Kept screenshots survive relaunches; ordinary dropped-file references remain session-only. Desktop name collisions get a suffix and never overwrite existing files. If Desktop access fails, the original stays in Notch and delivery can retry. macOS may request Desktop folder access for this feature.
+Các nút chuyển bài và tua chỉ hoạt động khi trình phát hỗ trợ. Nội dung trực tiếp hoặc không có thời lượng không có khả năng tua. Ảnh bìa của tính năng nhạc đến từ macOS; Notch không đoán URL để tải ảnh thu nhỏ.
 
-Clipboard-only screenshots (with Control held) do not create files and bypass this workflow. Screen recording files arriving in the same capture destination pass through to Desktop without a shelf countdown. No Screen Recording permission, screenshot pixels API, keyboard interception, or clipboard monitoring is used to collect screenshots.
+Khi cắm nguồn, tia sét xanh biểu thị **đang sạc**; biểu tượng phích cắm biểu thị **đã cắm nguồn nhưng không sạc**, chẳng hạn pin đầy hoặc đang tạm dừng sạc. Phần trăm pin và trạng thái được lấy từ IOPowerSources. Không có tab Power hoặc thanh chỉnh âm lượng riêng.
 
-## Structure
+### Các mục trong menu Notch
+
+| Mục | Chức năng |
+| --- | --- |
+| **Open island / Collapse island** | Mở hoặc thu gọn island. |
+| **Preview…** | Chọn và ghim một tab. |
+| **Add files…** | Chọn file để thêm vào khay. |
+| **Reconnect music** | Khởi động lại kết nối nhạc khi dữ liệu bị gián đoạn. |
+| **Set up YouTube Skip Ad…** | Chuẩn bị tiện ích Chrome và kết nối cục bộ. |
+| **Launch at login** | Bật/tắt tự mở sau khi đăng nhập. |
+| **Collect screenshots · 10 seconds** | Bật/tắt tiếp nhận ảnh chụp màn hình; mặc định được bật. |
+| **Open kept screenshots** | Mở thư mục ảnh chụp đã giữ lại. |
+| **Move to active display** | Chuyển island tới màn hình đang chứa con trỏ. |
+| **Quit Notch** | Thoát ứng dụng. |
+
+## Khay file tạm
+
+Kéo file hoặc thư mục từ Finder vào island để thêm vào khay. Kéo thẻ file sang ứng dụng khác để sử dụng, nhấp đúp để mở, hoặc dùng menu chuột phải để tìm trong Finder. Khi có nhiều file, cuộn khay theo chiều ngang.
+
+Với file được kéo vào thông thường, khay lưu **tham chiếu**, không sao chép file gốc. Tham chiếu tồn tại đến khi bạn bỏ khỏi khay hoặc thoát Notch. Di chuyển hay xóa file gốc có thể khiến tham chiếu không còn dùng được.
+
+Bấm **×**, dùng menu chuột phải hoặc chọn **Clear shelf** để bỏ tham chiếu. Thao tác này không di chuyển hay xóa file gốc. Các tham chiếu trùng nhau được bỏ qua.
+
+## Ảnh chụp màn hình: giữ tạm 10 giây
+
+Khi bật tiếp nhận ảnh, ảnh chụp macOS được lưu thành file qua **⌘⇧3**, **⌘⇧4** hoặc ứng dụng Chụp ảnh màn hình sẽ vào Notch trước. Khay mở nhanh với ảnh thu nhỏ và bộ đếm **10s → Desktop** riêng cho từng ảnh.
+
+- **Không sử dụng ảnh:** sau 10 giây, ảnh được chuyển ra Màn hình nền và rời khay.
+- **Mở, sao chép hoặc kéo thành công sang ứng dụng khác:** ảnh được đánh dấu **Kept** và không tự chuyển ra Màn hình nền. Có thể chọn Copy hoặc nhấn **⌘C** trên thẻ ảnh.
+- **Đang kéo ảnh:** tạm hoãn chuyển file để ứng dụng nhận không bị mất đường dẫn. Hủy kéo hoặc thả lại vào island sẽ tiếp tục bộ đếm cũ, không tính là đã sử dụng.
+- **Chỉ rê chuột, mở tab Files hoặc tìm ảnh trong Finder:** không hủy bộ đếm.
+- **Bỏ ảnh khỏi khay:** ảnh chưa dùng vẫn được chuyển ra Màn hình nền theo hạn; ảnh đã giữ vẫn nằm trong bộ nhớ của Notch. Không thao tác nào trong hai trường hợp này xóa ảnh gốc.
+
+Notch tạm đổi thư mục lưu ảnh chụp của macOS và tắt ảnh thu nhỏ nổi của hệ thống để tiếp nhận ảnh kịp thời. Tắt tính năng hoặc thoát bình thường sẽ khôi phục thiết lập trước đó, đồng thời chuyển ngay các ảnh chưa dùng ra Màn hình nền. Một chương trình phụ trợ khôi phục nơi lưu nếu Notch gặp sự cố; ảnh đang chờ được phục hồi vào lần mở tiếp theo. Nếu bạn tự đổi nơi lưu trong tùy chọn Chụp ảnh màn hình, Notch tôn trọng thay đổi đó và tạm dừng tiếp nhận.
+
+Ảnh gốc và nhật ký khôi phục nằm tại:
+
+```text
+~/Library/Application Support/Notch/Screenshots/
+```
+
+Ảnh **Kept** tồn tại qua các lần mở lại ứng dụng. Nếu tên file trên Màn hình nền đã có, Notch thêm hậu tố, không ghi đè. Nếu không thể ghi ra Màn hình nền, ảnh gốc vẫn được giữ lại để thử chuyển sau. macOS có thể yêu cầu quyền truy cập thư mục Màn hình nền.
+
+Ảnh chỉ sao chép vào clipboard, khi giữ thêm phím Control, không tạo file nên không đi qua quy trình này. File quay màn hình đi vào thư mục tiếp nhận sẽ được chuyển thẳng ra Màn hình nền, không có bộ đếm trong khay. Tính năng tiếp nhận ảnh không dùng quyền Ghi màn hình, chặn phím tắt hoặc theo dõi clipboard.
+
+## Bỏ qua quảng cáo YouTube trên Chrome
+
+Nút **Skip Ad** xuất hiện cạnh tiêu đề nhạc khi tab YouTube đang phát báo có nút bỏ qua khả dụng và nguồn Now Playing hiện tại là Google Chrome. Bấm từ Notch để gửi một yêu cầu tới đúng tab, video và tài liệu đang phát, không cần chuyển sang Chrome. Nút Play/Pause vẫn nằm chính giữa.
+
+Quảng cáo chưa cho phép bỏ qua hoặc đang đếm ngược sẽ không có thao tác này. Notch không tự bỏ quảng cáo, chặn quảng cáo, tăng tốc hoặc tua qua quảng cáo.
+
+**Trạng thái sử dụng:** người dùng đã xác nhận bỏ qua quảng cáo thành công khi tự bấm **Skip Ad ngay trong Notch**. Các lần thử tự động trước đó có kết quả không nhất quán; đây không phải xác nhận rằng tính năng hoạt động với mọi quảng cáo hoặc mọi phiên bản YouTube.
+
+### Cài tiện ích
+
+1. Cài Notch vào `/Applications`, mở ứng dụng và chọn **Set up YouTube Skip Ad…**.
+2. Đọc thông tin về quyền debugger; chọn **Prepare extension** nếu đồng ý.
+3. Trong Chrome, mở `chrome://extensions` và bật **Chế độ dành cho nhà phát triển / Developer mode**.
+4. Chọn **Tải tiện ích đã giải nén / Load unpacked**, rồi chọn thư mục:
+
+   ```text
+   ~/Library/Application Support/Notch/YouTubeExtension
+   ```
+
+5. Tải lại các tab YouTube. Tiện ích có tên **Notch · YouTube Skip Ad**.
+
+Thư mục `Library` thường bị ẩn trong Finder. Trong Finder hoặc hộp thoại chọn thư mục của Chrome, nhấn **⌘⇧G**, dán đường dẫn trên rồi nhấn Return để mở trực tiếp.
+
+Tiện ích chưa được phát hành trên Chrome Web Store. Chrome có thể cảnh báo đây là tiện ích dành cho nhà phát triển. Sau khi cập nhật file tiện ích, bấm **⟳ Tải lại** trên trang quản lý tiện ích và tải lại tab YouTube. Nếu có thay đổi quyền, cần xem xét và chấp nhận quyền mới trước khi dùng bản cập nhật.
+
+Tính năng này hiện hỗ trợ trang xem video `https://www.youtube.com/watch`. Chưa hỗ trợ Safari, Edge, Firefox, Shorts, video nhúng hoặc YouTube Music. Không cần cài tiện ích nếu chỉ sử dụng điều khiển nhạc thông thường.
+
+### Quyền truy cập và cách gửi lệnh
+
+Tiện ích sử dụng quyền truy cập `https://www.youtube.com/*`, `nativeMessaging`, bộ hẹn giờ kết nối lại và **debugger**. Chrome không cho khai báo debugger dưới dạng quyền tùy chọn cấp trong lúc chạy; nâng cấp từ tiện ích 0.1 sang 0.2 cần đồng ý với quyền mở rộng này.
+
+**Debugger là quyền có thể kiểm tra và điều khiển các tab trình duyệt; phạm vi quyền này không bị giới hạn ở YouTube chỉ bởi khai báo host.** Mã của Notch giới hạn việc sử dụng vào đúng tab YouTube khớp với yêu cầu, kiểm tra lại video và nút đang hiển thị, gửi một chuỗi thao tác chuột cố định rồi ngắt kết nối. Không kích hoạt tab, nhận lệnh debugger tùy ý hoặc thu thập lưu lượng mạng. Chrome có thể hiện thanh cảnh báo trong lúc kết nối. Tắt hoặc gỡ tiện ích trong Chrome để thu hồi quyền.
+
+Tiện ích gửi mã video, tiêu đề, mã nhận diện tài liệu, trạng thái phát và khả năng bỏ qua quảng cáo tới Notch. Nó đếm các tab khác đang phát âm thanh mà không đọc tiêu đề hay URL của những tab đó. Không có máy chủ từ xa, thu thập lịch sử, truy cập cookie hoặc lọc mạng quảng cáo.
+
+Kết nối native chỉ chấp nhận nguồn của tiện ích có ID được cố định. Các thông điệp có giới hạn kích thước được trao đổi trong thư mục cục bộ riêng tư, với quyền thư mục `0700` và file `0600`. Trạng thái hết hạn sau 4 giây, lệnh sau 3 giây. Yêu cầu trùng, tài liệu cũ, nguồn phát không khớp hoặc nhiều tab không thể phân biệt sẽ bị từ chối. Khi quảng cáo thay tiêu đề nhạc, chỉ dùng phương án nhận diện theo âm thanh nếu có duy nhất một tab YouTube đang phát âm thanh và không có tab âm thanh khác gây nhầm lẫn.
+
+Tiện ích theo dõi cả việc chuyển bài trong danh sách phát của YouTube. Bản 0.2.1 ưu tiên mã tài liệu do Chrome cung cấp để gửi lệnh và lưu chẩn đoán bước lỗi có giới hạn trong dữ liệu cục bộ. Cấu trúc trang YouTube có thể thay đổi; nút chưa nhận diện được sẽ không được cung cấp cho đến khi tiện ích được cập nhật.
+
+File cấu hình chương trình kết nối của Chrome nằm tại:
+
+```text
+~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tigerkhuat.notch.youtube.json
+```
+
+Gỡ tiện ích trong Chrome để ngắt kết nối. Có thể dọn thêm thư mục tiện ích và file cấu hình kết nối ở các đường dẫn trên.
+
+## Công nghệ và cấu trúc mã nguồn
+
+Giao diện sử dụng SwiftUI trong một panel AppKit không tự giành quyền nhập liệu khi rê chuột. Kích thước và vị trí panel thay đổi cùng nhau trong một vòng lặp animation, giữ mép trên luôn sát màn hình. Nền đen và vùng cắt được cập nhật trong cùng lượt vẽ; chuyển động bị ngắt sẽ tiếp tục từ kích thước hiện tại. Trên màn hình không có notch, giao diện dùng dạng viên thuốc ở giữa mép trên.
+
+Ứng dụng có thể xuất hiện trên các Space và đi cùng cửa sổ toàn màn hình. Các ứng dụng chiếm toàn màn hình theo cơ chế riêng vẫn cần kiểm tra thêm trên máy thật.
 
 ```text
 Sources/Notch/
-  NotchApp.swift                App lifecycle and menu bar
-  LoginItemController.swift     Native launch-at-login registration and status
-  IslandWindowController.swift  Non-activating AppKit panel and placement
-  IslandSurfaceView.swift       Native black surface and clipping during resize
-  IslandGeometry.swift          Notch-aware screen geometry
-  IslandModel.swift             Now Playing UI state and temporary file shelf
-  NowPlayingSnapshot.swift      Media metadata, timing, and player capabilities
-  NowPlayingService.swift       Streaming metadata and command child processes
-  PowerMonitor.swift            System charging events and battery state
-  ScreenshotService.swift       Screenshot intake, deadline and drag handling
-  ScreenshotStore.swift         Owned images, journal and safe Desktop delivery
-  ScreenshotRouting.swift       Reversible system screenshot preferences
-  ShelfFileDragView.swift       Accepted/cancelled drag tracking and file cards
-  IslandView.swift              SwiftUI interface and vector artwork
-Tests/NotchTests/                File shelf, power state, and display geometry checks
-Support/Info.plist               Local app bundle configuration
-Support/ScreenshotRecoveryMain.swift  Process-bound preference rollback helper
-scripts/                        Build and launch helpers
-Vendor/MediaRemoteAdapter/      Pinned upstream sources and BSD license
+  NotchApp.swift                Vòng đời ứng dụng và menu
+  LoginItemController.swift     Đăng ký, kiểm tra tự mở khi đăng nhập
+  IslandWindowController.swift  Panel AppKit và vị trí trên màn hình
+  IslandSurfaceView.swift       Nền đen và vùng cắt khi thay đổi kích thước
+  IslandGeometry.swift          Kích thước, khoảng camera và hình học animation
+  IslandModel.swift             Trạng thái giao diện, nhạc và khay file
+  IslandView.swift              Giao diện SwiftUI
+  NowPlayingSnapshot.swift      Dữ liệu nhạc, thời gian và khả năng điều khiển
+  NowPlayingService.swift       Luồng dữ liệu và lệnh điều khiển trình phát
+  YouTubeAdBridge.swift         Kết nối tiện ích và thao tác Skip Ad
+  YouTubeProtocol.swift         Thông điệp, giới hạn và chọn đúng tab
+  PowerMonitor.swift            Theo dõi nguồn điện và trạng thái sạc
+  ScreenshotService.swift       Tiếp nhận ảnh, hạn chuyển file và kéo/thả
+  ScreenshotStore.swift         Lưu ảnh, nhật ký và chuyển ra Màn hình nền
+  ScreenshotRouting.swift       Đổi/khôi phục tùy chọn chụp màn hình
+  ShelfFileDragView.swift       Thẻ file và kết quả kéo/thả
+BrowserExtension/               Tiện ích Chrome, nhận diện nút và gửi thao tác
+Tests/NotchTests/                Kiểm thử Swift
+Tests/BrowserExtension/          Kiểm thử JavaScript với dữ liệu mô phỏng
+Support/Info.plist              Cấu hình gói ứng dụng
+Support/ScreenshotRecoveryMain.swift  Khôi phục nơi lưu ảnh sau sự cố
+Support/YouTubeHostMain.swift    Chương trình kết nối native của Chrome
+scripts/                        Script biên dịch, đóng gói, chạy và kiểm thử
+Assets/AppIcon/                 Logo và tài nguyên biểu tượng
+Vendor/MediaRemoteAdapter/      Mã nguồn phụ thuộc được cố định phiên bản
 ```
 
-The panel's actual frame expands and collapses with the interface, rather than leaving a large invisible window over other apps. A single main-run-loop animation recalculates size and origin together, keeping the top edge attached to the display at every intermediate frame. The native black backing surface and clip update in that same pass; SwiftUI no longer runs a competing spring/position animation. Interrupted transitions restart at the current size. The camera gap is reserved in the header. On displays without a notch, the interface uses a centered pill. The panel joins Spaces and can accompany full-screen windows; exclusive full-screen apps need further validation.
+### Tích hợp Now Playing
 
-## Music integration
+Notch đóng gói [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) theo phiên bản ghi trong [PROVENANCE.md](Vendor/MediaRemoteAdapter/PROVENANCE.md), kèm giấy phép BSD của thành phần này. Ứng dụng chạy chương trình Perl cục bộ với framework được biên dịch từ mã nguồn, nhận các bản chụp trạng thái JSON đầy đủ theo từng dòng và gửi lệnh đã kiểm tra bằng tiến trình ngắn hạn riêng.
 
-Notch bundles [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) at the revision recorded in [PROVENANCE.md](Vendor/MediaRemoteAdapter/PROVENANCE.md). The app starts its local Perl entry point with the source-built framework, consumes complete newline-delimited JSON snapshots, and sends validated player commands through separate short-lived child processes. Music playback uses no polling subprocess per second, synthetic media-key injection, Automation request, or Accessibility permission. The optional YouTube Skip Ad extension below is separate from ordinary playback.
+Bộ chuyển đổi sử dụng API MediaRemote riêng tư. Khả năng tương thích phụ thuộc vào macOS và dữ liệu/lệnh mà trình phát công bố; đây không phải tích hợp dành cho App Store. Trình phát có thể không cung cấp ảnh bìa, nghệ sĩ, thời lượng, chuyển bài hoặc tua. Dữ liệu nhạc được giữ trên máy. Vị trí phát được ước tính từ mốc thời gian và tốc độ phát, rồi đồng bộ lại khi có cập nhật. Tiến trình con dừng theo ứng dụng; kết nối lỗi sẽ thử lại với thời gian chờ tăng có giới hạn, còn lệnh có thời hạn chờ.
 
-The helper uses private MediaRemote APIs. Compatibility depends on macOS and on the player publishing metadata and commands; it is not an App Store integration. A player may omit artwork, artist, duration, next/previous, or seek support. Metadata stays on the Mac. The app estimates the live position from the player's timestamp and rate, and resynchronizes on updates. Child processes stop with the app; failures reconnect with bounded backoff and commands have timeouts.
+Điều khiển nhạc thông thường không cần tiện ích trình duyệt, quyền Tự động hóa hay Trợ năng, không giả lập phím media và không tạo tiến trình truy vấn mỗi giây. Trong môi trường phát triển bị giới hạn quyền, terminal có thể không truy cập được dịch vụ media dù bản `.app` chạy bình thường; dữ liệu trống trong môi trường đó không chứng minh rằng máy không phát nhạc.
 
-For local development, the terminal sandbox may prevent access to the system media service even when the packaged app works. Do not interpret a sandboxed helper's empty metadata as proof that nothing is playing.
+### Biểu tượng ứng dụng
 
-## YouTube Skip Ad (Chrome)
+Biểu tượng được tạo từ [notch-logo.png](Assets/AppIcon/notch-logo.png). Mô tả dùng để tạo ảnh và nguồn gốc được ghi tại [Assets/AppIcon/README.md](Assets/AppIcon/README.md). Script `scripts/build-icon.sh` tạo các kích thước biểu tượng macOS từ 16 đến 1024 px và đóng gói thành `AppIcon.icns`.
 
-Version 0.6 adds an optional **Skip Ad** pill beside the track title. It appears only while a fresh YouTube tab reports an available native skip button and the current Now Playing source is Google Chrome. Play/Pause stays centered. Clicking sends one request to that exact tab/video/document without activating Chrome. Non-skippable ads and countdowns do not offer the action. This does not block, speed up, seek past, or automatically skip ads.
+Khi biên dịch trong sandbox bị giới hạn, `iconutil` có thể cần chạy ngoài sandbox để truy cập Icon Services của macOS.
 
-Install Notch in `/Applications`, then choose **Set up YouTube Skip Ad…** from its menu. This prepares the bundled extension at `~/Library/Application Support/Notch/YouTubeExtension` and the Chrome native-host manifest at `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tigerkhuat.notch.youtube.json`. In `chrome://extensions`, enable Developer mode, choose **Load unpacked**, select that extension folder, and reload your YouTube tabs. Chrome may warn that this is an unpacked developer extension. Installation is optional; normal music controls work independently. Safari, Edge, Firefox, Shorts, embeds, and YouTube Music are not supported by this first version.
-
-Extension 0.2 requires `https://www.youtube.com/*`, `nativeMessaging`, a reconnect alarm, and **debugger**. Chrome does not allow debugger as a runtime optional permission, so upgrading from 0.1 requires explicitly accepting this expanded access before loading the new extension. Do not silently replace an installed 0.1 extension. It sends current video ID/title, document nonce, play state and skip availability to Notch; it counts other audible tabs without reading their URLs or titles. There is no server, remote endpoint, history access, cookie access, or ad-network filtering. The native host accepts only this extension’s pinned origin. A private local directory (0700, JSON files 0600) carries bounded messages; state expires after four seconds, commands after three. Duplicate requests, stale documents, ambiguous matching tabs and unrelated players fail closed. A unique audible YouTube tab can be used when an ad replaces the media title; other audible tabs disable that fallback.
-
-Extension 0.1.1 follows YouTube playlist/SPA navigation using Chrome’s current tab URL, even when the content script sender retains its original URL or navigation-finish is delayed by a preroll ad.
-
-Extension 0.2 adds reliable clicks and a Chrome toolbar popup explaining the required permission. Some YouTube ads ignore JavaScript-generated clicks even while the native Skip button is visible. Reliable mode uses Chrome’s debugger input transport for one real button click. Chrome’s debugger permission is powerful and can inspect/control browser tabs; host permissions do not constrain that capability to YouTube. This implementation checks the exact YouTube video/document, obtains an unobstructed button location after attachment, rechecks it immediately before the click, sends only a fixed mouse-event sequence, and detaches in cleanup with a deadline. It never activates a tab, accepts arbitrary debugger methods, or captures network traffic. Chrome displays a warning bar during attachment. Disable or remove the extension in Chrome to revoke the debugger permission. Normal playback and ad detection do not require it.
-
-Extension 0.2.1 addresses content messages to Chrome’s exact document ID when available and records bounded, local failure-stage diagnostics rather than treating every debugger or message error as a missing content script. The latest live test reached the debugger transport but returned a generic failure; the new diagnostics still need a Chrome reload and live retest.
-
-The content script checks YouTube’s real player and visible enabled skip controls again at click time. YouTube can change its DOM; an unrecognized control stays unavailable until the extension is updated. Reload the extension from Chrome’s Extensions page after a Notch extension update. Remove the extension there to disconnect it; the setup manifest and extension folder can also be removed from the paths above.
-
-Validation uses DOM and Chrome API fixtures plus native framing/selection tests. A live skippable ad must still be checked in Chrome; tests cannot guarantee that an ad is served to a particular account or video. In the first live check, detection succeeded but script-click attempts returned failure; the upgraded version requires expanded permission and live validation before claiming end-to-end support.
-
-## Validation
+## Kiểm thử
 
 ```bash
 bash scripts/test.sh
@@ -142,28 +226,31 @@ node --test Tests/BrowserExtension/*.test.cjs
 bash scripts/build.sh release
 ```
 
-Tests cover media snapshot decoding, artwork clearing, source identity, timing after sleep, playback-rate handling, player capabilities, live/disabled seeking, intermediate animation geometry, the file shelf, power state, and display placement. GitHub Actions runs the tests and packages a release build including the native adapter on macOS.
+Bộ kiểm thử Swift bao gồm giải mã dữ liệu nhạc, xóa ảnh bìa cũ, nhận diện ứng dụng nguồn, đồng bộ thời gian sau khi máy ngủ, tốc độ phát, khả năng điều khiển, tua, hình học animation, khay file, nguồn điện và vị trí màn hình.
 
-Screenshot tests additionally cover the exact 10-second boundary, per-image deadlines, used-image persistence, cancelled/held drags, name collisions, failed Desktop writes, orphan recovery, setting restoration, and stale recovery-helper leases. These tests use isolated temporary folders and in-memory preferences; they do not change screenshot settings or write to your real Desktop.
+Kiểm thử ảnh chụp bao gồm mốc 10 giây, hạn riêng của từng ảnh, lưu ảnh đã dùng, hủy hoặc giữ thao tác kéo, trùng tên, lỗi ghi Màn hình nền, phục hồi ảnh không có trong nhật ký, khôi phục tùy chọn và phiên sở hữu cũ của chương trình khôi phục. Chúng dùng thư mục tạm và tùy chọn mô phỏng, không thay đổi thiết lập chụp ảnh hay ghi vào Màn hình nền thật.
 
-Manual checks before expanding scope:
+Kiểm thử tiện ích dùng DOM và API Chrome mô phỏng để kiểm tra nút khả dụng, yêu cầu hết hạn, chuyển video/tài liệu, từ chối tab không khớp, chuỗi bấm duy nhất, giải phóng thao tác chuột khi lỗi, ngắt debugger và chẩn đoán lỗi. Các kiểm thử này không thay thế hoàn toàn việc thử quảng cáo thật; việc được phát quảng cáo còn phụ thuộc tài khoản, video và phiên YouTube.
 
-- Rapid enter/exit and pin/unpin: no accidental reopening or stuck panel.
-- During open/close, the black surface stays attached to the top edge without a transparent seam.
-- Play/Pause is centered horizontally; artwork and long titles do not move it.
-- Music/Spotify/browser playback: title, artist/channel, actual artwork or fallback, pause/resume, seek, and unsupported controls.
-- Music controls and file shelf remain usable without activating the app on hover.
-- Drag multiple files from Finder into the collapsed island, then drag a file back into Finder or another app.
-- Take a screenshot: verify its countdown, auto-save after 10 seconds, and retention after Copy/open/accepted drop.
-- Cancel a screenshot drag, capture several images, quit with pending images, and check restored Screenshot Options.
-- Plug/unplug the actual charger; check the difference between charging and charging paused.
-- No content overlaps the physical camera housing.
-- Move between displays, disconnect an external display, change Spaces, sleep/wake.
-- Full-screen Safari/video and Reduce Motion enabled.
+GitHub Actions chạy kiểm thử Swift, kiểm thử tiện ích và đóng gói bản release trên macOS.
 
-## Next
+### Các tình huống cần kiểm tra trên máy thật
 
-1. Refine animation, hover boundaries, keyboard navigation, and multi-display behavior on physical hardware.
-2. Add further display and interaction preferences.
+- Rê chuột vào/ra nhanh, ghim/bỏ ghim và ngắt animation giữa chừng: không kẹt bảng hoặc xuất hiện khe hở với mép trên.
+- Nút Play/Pause nằm giữa; ảnh bìa và tiêu đề dài không đẩy lệch hàng điều khiển.
+- Phát nhạc từ Music, Spotify và trình duyệt: ảnh bìa, tiêu đề, tạm dừng, tiếp tục, tua và các nút không được hỗ trợ.
+- Bỏ qua quảng cáo thật từ Notch khi đang xem YouTube, chuyển bài trong danh sách phát và mở nhiều tab âm thanh.
+- Kéo nhiều file từ Finder vào island thu gọn, sau đó kéo sang ứng dụng khác.
+- Chụp ảnh, kiểm tra bộ đếm, tự chuyển sau 10 giây và giữ lại sau khi mở/sao chép/kéo thành công.
+- Hủy kéo ảnh, chụp liên tiếp, thoát khi còn ảnh chờ và kiểm tra nơi lưu đã được khôi phục.
+- Cắm/rút sạc, phân biệt đang sạc với tạm dừng sạc.
+- Chuyển màn hình, ngắt màn hình ngoài, đổi Space, ngủ/thức và sử dụng toàn màn hình.
+- Bật Giảm chuyển động; kiểm tra nội dung không che camera.
 
-The prototype does not request Accessibility, Screen Recording, or Automation permissions.
+## Hướng phát triển
+
+1. Tiếp tục tinh chỉnh animation, vùng rê chuột, thao tác bàn phím và hành vi trên nhiều màn hình.
+2. Bổ sung tùy chọn hiển thị và tương tác.
+3. Theo dõi thay đổi của macOS, trình phát và giao diện YouTube để duy trì khả năng tương thích.
+
+Ứng dụng không yêu cầu quyền Trợ năng, Ghi màn hình hoặc Tự động hóa. Quyền debugger của tiện ích Chrome chỉ phục vụ tính năng Skip Ad như mô tả ở trên.
