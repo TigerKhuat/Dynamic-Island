@@ -48,12 +48,13 @@ struct YouTubeMessage: Codable, Sendable {
     let otherAudibleCount: Int?
     let requestID: UUID?
     let success: Bool?
+    var reason: String? = nil
     var isValid: Bool {
         if kind == "state", let tabs, let otherAudibleCount {
             return tabs.count <= 32 && Set(tabs.map(\.tabID)).count == tabs.count && tabs.allSatisfy(\.isValid)
                 && (0...1000).contains(otherAudibleCount)
         }
-        return kind == "result" && requestID != nil && success != nil
+        return kind == "result" && requestID != nil && success != nil && (reason?.utf8.count ?? 0) <= 80
     }
 }
 

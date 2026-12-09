@@ -42,6 +42,16 @@ struct YouTubeTests {
         #expect(!YouTubeMessage(kind: "execute", tabs: nil, otherAudibleCount: nil, requestID: UUID(), success: true).isValid)
         #expect(select([session([tab(), tab()])]) == nil)
     }
+    @Test func resultReasonsSurviveHostDecodeAndStayBounded() throws {
+        let data = try JSONSerialization.data(withJSONObject: ["kind": "result", "requestID": UUID().uuidString,
+                                                                "success": false, "reason": "permission-required"])
+        let result = try JSONDecoder().decode(YouTubeMessage.self, from: data)
+        #expect(result.isValid)
+        #expect(result.reason == "permission-required")
+        var excessive = result
+        excessive.reason = String(repeating: "x", count: 81)
+        #expect(!excessive.isValid)
+    }
     @Test func framingHandlesFragmentedAndBatchedInput() throws {
         let a = Data("{\"kind\":\"state\"}".utf8), b = Data("{\"kind\":\"result\"}".utf8)
         let stream = NativeMessageFrames.encode(a) + NativeMessageFrames.encode(b)

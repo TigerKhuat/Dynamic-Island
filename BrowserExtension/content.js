@@ -21,23 +21,49 @@
     lastReport = Date.now();
     try { chrome.runtime.sendMessage({ kind: 'status', state: context() }).catch(() => {}); } catch { /* Extension reloaded. */ }
   }
+  let preparedSkip;
+  function confirm(prepared, reply) {
+    let attempts = 0;
+    function check() {
+      const next = context(), sameVideo = next && next.documentID === prepared.current.documentID && next.videoID === prepared.current.videoID;
+      const source = prepared.player.querySelector('video')?.currentSrc;
+      const success = !!sameVideo && (!NotchAdDetector.skipButton(prepared.player) || !prepared.button.isConnected ||
+        (!!prepared.videoSource && !!source && source !== prepared.videoSource));
+      if (success || !sameVideo || ++attempts >= 6) {
+        inFlight = false;
+        report();
+        reply({ success, reason: success ? 'skipped' : 'click-not-confirmed' });
+      } else setTimeout(check, 150);
+    }
+    setTimeout(check, 150);
+  }
   chrome.runtime.onMessage.addListener((message, _sender, reply) => {
-    if (message?.kind !== 'skip') return;
+    if (!['skip', 'prepareSkip', 'confirmSkip'].includes(message?.kind)) return;
     const current = context();
+    if (message.kind === 'confirmSkip') {
+      const prepared = preparedSkip;
+      if (!prepared || prepared.requestID !== message.requestID) { reply({ success: false }); return; }
+      preparedSkip = undefined;
+      confirm(prepared, reply);
+      return true;
+    }
     if (inFlight || !current || current.documentID.toLowerCase() !== String(message.documentID).toLowerCase() || current.videoID !== message.videoID ||
         !current.skippable || message.expiresAt * 1000 <= Date.now()) { reply({ success: false }); return; }
     const player = document.getElementById('movie_player'), button = NotchAdDetector.skipButton(player);
     if (!button) { reply({ success: false }); return; }
+    if (message.kind === 'prepareSkip') {
+      const rect = button.getBoundingClientRect(), x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      const top = document.elementFromPoint(x, y);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x <= 0 || y <= 0 || x >= innerWidth || y >= innerHeight ||
+          (top !== button && !button.contains(top))) { reply({ ready: false }); return; }
+      preparedSkip = { requestID: message.requestID, current, button, player, videoSource: player.querySelector('video')?.currentSrc };
+      reply({ ready: true, x, y, viewportWidth: innerWidth, viewportHeight: innerHeight });
+      return;
+    }
     inFlight = true;
+    const videoSource = player.querySelector('video')?.currentSrc;
     button.click(); // Exactly one click on the currently available native control.
-    setTimeout(() => {
-      const next = context();
-      const success = !!next && next.documentID === current.documentID && next.videoID === current.videoID &&
-        (!NotchAdDetector.skipButton(player) || !button.isConnected);
-      inFlight = false;
-      report();
-      reply({ success });
-    }, 350);
+    confirm({ current, button, player, videoSource }, reply);
     return true;
   });
   document.addEventListener('yt-navigate-start', () => { documentID = crypto.randomUUID(); report(); });

@@ -5,34 +5,35 @@ const fs = require('node:fs');
 const path = require('node:path');
 const source = name => fs.readFileSync(path.join(__dirname, '../../BrowserExtension', name), 'utf8');
 
-function fixture({ ad = true, visible = true, disabled = false, countdown = false } = {}) {
+function fixture({ ad = true, visible = true, disabled = false, countdown = false, covered = false } = {}) {
   let clicks = 0, active = true, listener, documentID;
   const events = new Map(), intervals = [];
   const button = {
     matches: () => true, disabled, getAttribute: () => null,
-    getBoundingClientRect: () => ({ width: visible ? 100 : 0, height: 30 }),
-    querySelector: () => countdown ? {} : null, textContent: 'Skip Ad', isConnected: true,
+    getBoundingClientRect: () => ({ x: 10, y: 20, width: visible ? 100 : 0, height: 30 }),
+    contains: () => false, querySelector: () => countdown ? {} : null, textContent: 'Skip Ad', isConnected: true,
     click() { clicks++; active = false; this.isConnected = false; }
   };
   const player = {
     classList: { contains: () => ad && active }, querySelectorAll: () => [button],
     querySelector: () => ({ paused: false, ended: false })
   };
-  const sandbox = { console, URL, Date, crypto: require('node:crypto').webcrypto,
+  const sandbox = { console, URL, Date, innerWidth: 1000, innerHeight: 800, crypto: require('node:crypto').webcrypto,
     location: { href: 'https://www.youtube.com/watch?v=abcdefghijk' },
     getComputedStyle: () => ({ display: 'block', visibility: 'visible', pointerEvents: 'auto' }),
-    document: { getElementById: () => player, title: 'Music - YouTube', addEventListener(name, fn) { events.set(name, fn); } },
+    document: { getElementById: () => player, elementFromPoint: () => covered ? {} : button, title: 'Music - YouTube', addEventListener(name, fn) { events.set(name, fn); } },
     chrome: { runtime: { onMessage: { addListener(fn) { listener = fn; } },
       sendMessage(m) { documentID = m.state?.documentID; return Promise.resolve(); } } },
     MutationObserver: class { observe() {} disconnect() {} },
-    setTimeout(fn, ms) { if (ms === 350) fn(); return 1; }, setInterval(fn) { intervals.push(fn); }
+    setTimeout(fn, ms) { if (ms === 150) fn(); return 1; }, setInterval(fn) { intervals.push(fn); }
   };
   vm.createContext(sandbox); vm.runInContext(source('ad-detector.js'), sandbox);
   vm.runInContext(source('content.js'), sandbox);
   return { sandbox, player, clicks: () => clicks, documentID: () => documentID,
     navigate(url) { sandbox.location.href = url; events.get('yt-navigate-start')(); },
     heartbeat() { for (const fn of intervals) fn(); },
-    skip(overrides = {}) { let result; listener({ kind: 'skip', documentID: documentID?.toUpperCase(), videoID: 'abcdefghijk', expiresAt: Date.now()/1000+3, ...overrides }, {}, r => { result = r; }); return result; } };
+    send(kind, overrides = {}) { let result; listener({ kind, documentID: documentID?.toUpperCase(), videoID: 'abcdefghijk', expiresAt: Date.now()/1000+3, ...overrides }, {}, r => { result = r; }); return result; },
+    skip(overrides = {}) { return this.send('skip', overrides); } };
 }
 test('never clicks automatically; one explicit request clicks native control once', () => {
   const f = fixture(); assert.equal(f.clicks(), 0);
@@ -51,10 +52,10 @@ test('stale document, wrong video and expired request do not click', () => {
   }
   assert.equal(f.clicks(), 0);
 });
-test('extension has only YouTube host and bounded native messaging permissions', () => {
+test('extension limits host access to YouTube and declares debugger explicitly', () => {
   const m = JSON.parse(source('manifest.json'));
   assert.deepEqual(m.host_permissions, ['https://www.youtube.com/*']);
-  assert.deepEqual(m.permissions.sort(), ['alarms', 'nativeMessaging']);
+  assert.deepEqual(m.permissions.sort(), ['alarms', 'debugger', 'nativeMessaging']);
   assert.equal(m.content_scripts[0].all_frames, false);
 });
 
@@ -63,7 +64,8 @@ function backgroundFixture() {
   let currentURL = 'https://www.youtube.com/watch?v=abcdefghijk';
   const output = [];
   const port = { onDisconnect: { addListener() {} }, onMessage: { addListener(f) { commandListener = f; } }, postMessage(m) { output.push(m); } };
-  const sandbox = { URL, Date, setInterval() {}, chrome: {
+  const sandbox = { URL, Date, setInterval() {}, importScripts() {}, chrome: {
+    permissions: { contains: async () => false },
     runtime: { id: 'fixture', connectNative: () => port, onMessage: { addListener(f) { messageListener = f; } } },
     tabs: { query: async () => [{ id: 7 }], get: async () => ({ url: currentURL }),
       sendMessage: async (_id, command, options) => { count++; lastCommand = { command, options }; return { success: true }; },
@@ -130,4 +132,15 @@ test('stale video state does not override the actual current tab URL', async () 
   await f.status();
   await f.command();
   assert.equal(f.count(), 0);
+});
+
+test('reliable mode prepares only an unobstructed button, without any script click', () => {
+  const f = fixture(), requestID = require('node:crypto').randomUUID();
+  const point = f.send('prepareSkip', { requestID });
+  assert.equal(point.ready, true); assert.equal(point.x, 60); assert.equal(point.y, 35);
+  assert.equal(f.clicks(), 0);
+  assert.equal(f.send('confirmSkip', { requestID: require('node:crypto').randomUUID() }).success, false);
+  assert.equal(f.send('confirmSkip', { requestID }).success, false);
+  assert.equal(f.clicks(), 0);
+  assert.equal(fixture({ covered: true }).send('prepareSkip', { requestID }).ready, false);
 });

@@ -40,7 +40,9 @@ final class YouTubeAdBridge {
                 self.pending = nil
                 model?.isSkippingAd = false
                 if result?.requestID != pending.id || result?.success != true {
-                    model?.showMessage("Ad changed or could not be skipped. Try again when Skip Ad appears.")
+                    model?.showMessage(result?.reason == "permission-required"
+                        ? "This ad needs the updated Chrome extension with debugger permission."
+                        : "Ad changed or could not be skipped. Try again when Skip Ad appears.")
                 }
             }
         }
@@ -73,6 +75,12 @@ final class YouTubeAdBridge {
                   FileManager.default.fileExists(atPath: source.path) else {
                 throw NSError(domain: "Notch", code: 1, userInfo: [NSLocalizedDescriptionKey: "Install Notch in /Applications first."])
             }
+            let consent = NSAlert()
+            consent.messageText = "Allow YouTube Skip Ad debugger access?"
+            consent.informativeText = "This extension version requires Chrome's debugger permission, which can inspect and control browser tabs beyond YouTube. Notch's code uses it only for one click on the matching YouTube Skip Ad button, then disconnects. Chrome may display a warning bar. Disable or remove the extension to revoke this permission."
+            consent.addButton(withTitle: "Prepare extension")
+            consent.addButton(withTitle: "Cancel")
+            guard consent.runModal() == .alertFirstButtonReturn else { return }
             let support = YouTubeProtocol.directory.deletingLastPathComponent()
             let destination = support.appendingPathComponent("YouTubeExtension")
             if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
@@ -93,7 +101,7 @@ final class YouTubeAdBridge {
             NSWorkspace.shared.open(destination)
             let alert = NSAlert()
             alert.messageText = "Connect YouTube Skip Ad"
-            alert.informativeText = "In Chrome, open chrome://extensions, enable Developer mode, then choose Load unpacked and select:\n\n\(destination.path)\n\nReload your YouTube tabs afterward. The extension only accesses youtube.com and the local Notch host. Skip Ad appears only for available native skip buttons."
+            alert.informativeText = "In Chrome, open chrome://extensions, enable Developer mode, then choose Load unpacked and select:\n\n\(destination.path)\n\nReload your YouTube tabs afterward. The extension requires debugger permission, which can inspect and control browser tabs. Notch uses it only for a matching YouTube Skip Ad button and then disconnects."
             alert.addButton(withTitle: "OK")
             alert.runModal()
         } catch { model?.showMessage(error.localizedDescription) }

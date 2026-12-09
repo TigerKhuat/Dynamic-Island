@@ -1,3 +1,4 @@
+importScripts('trusted-skip.js');
 const HOST = 'com.tigerkhuat.notch.youtube';
 const states = new Map(), requests = new Set(), revisions = new Map();
 let port, sending = false;
@@ -17,16 +18,19 @@ function connect() {
           command.expiresAt * 1000 <= Date.now() || command.expiresAt * 1000 > Date.now() + 4000) return;
       requests.add(command.requestID);
       if (requests.size > 64) requests.delete(requests.values().next().value);
-      let success = false;
+      let success = false, reason = 'tab-changed';
       try {
         const state = states.get(command.tabID), tab = await chrome.tabs.get(command.tabID);
         if (state && Date.now() - state.time < 3000 && state.videoID === command.videoID &&
             state.documentID.toLowerCase() === command.documentID.toLowerCase() && state.skippable && youtubeWatch(tab.url) && new URL(tab.url).searchParams.get('v') === command.videoID) {
-          const result = await chrome.tabs.sendMessage(command.tabID, command, { frameId: 0 });
+          const reliable = await chrome.permissions.contains({ permissions: ['debugger'] });
+          const result = reliable ? await NotchTrustedSkip.run(command) :
+            await chrome.tabs.sendMessage(command.tabID, command, { frameId: 0 });
           success = result?.success === true;
+          reason = success ? 'skipped' : (reliable ? result?.reason || 'click-not-confirmed' : 'permission-required');
         }
-      } catch { /* Closed/reloaded tab; fail without changing focus. */ }
-      port?.postMessage({ kind: 'result', requestID: command.requestID, success });
+      } catch { reason = 'content-unavailable'; }
+      port?.postMessage({ kind: 'result', requestID: command.requestID, success, reason });
       sendState();
     });
   } catch { port = undefined; }
