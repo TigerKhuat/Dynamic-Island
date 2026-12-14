@@ -106,6 +106,7 @@ final class IslandWindowController: NSObject {
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
             window.isMovable = false
             window.hidesOnDeactivate = false
+            window.becomesKeyOnlyIfNeeded = true
             window.isReleasedWhenClosed = false
             window.animationBehavior = .none
             window.setAccessibilityLabel("Notch prototype island")

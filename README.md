@@ -4,7 +4,7 @@
 
 Notch có **điều khiển nhạc thật, khay file tạm, tiếp nhận ảnh chụp màn hình và trạng thái sạc**. Ứng dụng chạy trên thanh menu, không xuất hiện trong Dock.
 
-Phiên bản hiện tại: **Notch 0.8.0** · Tiện ích Chrome: **Notch · YouTube Skip Ad 0.2.1**.
+Phiên bản hiện tại: **Notch 0.8.1** · Tiện ích Chrome: **Notch · YouTube Skip Ad 0.2.1**.
 
 ## Tính năng
 
@@ -125,7 +125,7 @@ Notch tạm đổi thư mục lưu ảnh chụp của macOS và tắt ảnh thu 
 
 ## Bỏ qua quảng cáo YouTube trên Chrome
 
-Nút **Skip Ad** xuất hiện cạnh tiêu đề nhạc khi tab YouTube đang phát báo có nút bỏ qua khả dụng và nguồn Now Playing hiện tại là Google Chrome. Bấm từ Notch để gửi một yêu cầu tới đúng tab, video và tài liệu đang phát, không cần chuyển sang Chrome. Nút Play/Pause vẫn nằm chính giữa.
+Nút **Skip Ad** xuất hiện cạnh tiêu đề nhạc khi tab YouTube đang phát báo có nút bỏ qua khả dụng và nguồn Now Playing hiện tại là Google Chrome. Bấm từ Notch để gửi một yêu cầu tới đúng tab, video và tài liệu đang phát, không cần chuyển sang Chrome. Nút Play/Pause vẫn nằm chính giữa. Từ bản 0.8.1, Skip Ad dùng nút AppKit nhận ngay lần bấm đầu khi Notch chưa có tiêu điểm; không cần bấm trước để kích hoạt bảng.
 
 Quảng cáo chưa cho phép bỏ qua hoặc đang đếm ngược sẽ không có thao tác này. Notch không tự bỏ quảng cáo, chặn quảng cáo, tăng tốc hoặc tua qua quảng cáo.
 
@@ -187,6 +187,7 @@ Sources/Notch/
   IslandView.swift              Giao diện SwiftUI
   ArtworkPalette.swift          Lấy màu chủ đạo và điều chỉnh độ tương phản
   PlaybackSlider.swift          Thanh thời lượng AppKit, kéo/bấm và bàn phím
+  SkipAdButton.swift            Nút Skip Ad nhận cú bấm đầu trong bảng chưa hoạt động
   NowPlayingSnapshot.swift      Dữ liệu nhạc, thời gian và khả năng điều khiển
   NowPlayingService.swift       Luồng dữ liệu và lệnh điều khiển trình phát
   YouTubeAdBridge.swift         Kết nối tiện ích và thao tác Skip Ad

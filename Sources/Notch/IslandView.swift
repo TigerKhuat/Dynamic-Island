@@ -160,16 +160,9 @@ struct IslandView: View {
                         }
                         Spacer(minLength: 0)
                         if model.canSkipAd || model.isSkippingAd {
-                            Button { model.onSkipAd?() } label: {
-                                Text(model.isSkippingAd ? "Skipping…" : "Skip Ad")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .padding(.horizontal, 9).frame(height: 26)
-                                    .background(musicAccent.opacity(0.14), in: Capsule())
-                                    .foregroundStyle(musicAccent)
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(model.isSkippingAd || !model.canSkipAd)
-                            .help("Skip the available YouTube ad without switching tabs")
+                            SkipAdButton(isPending: model.isSkippingAd, isEnabled: model.canSkipAd,
+                                         tint: model.musicTint) { model.onSkipAd?() }
+                                .frame(width: 68, height: 26)
                         }
                     }.padding(.horizontal, 6)
                     // This whole row is centered, independent of cover art and title width.
