@@ -26,6 +26,7 @@ final class IslandModel {
     var isPinned = false
     private(set) var nowPlaying: NowPlayingSnapshot?
     private(set) var artwork: NSImage?
+    private(set) var musicTint = ArtworkTint.fallback
     var playback: TimeInterval = 0
     var isScrubbing = false
     var canSkipAd = false
@@ -42,6 +43,7 @@ final class IslandModel {
     var captureNow = Date()
     var isDraggingFile = false
     var isHovering = false
+    @ObservationIgnored private var seekIdentity: [String?]?
 
     @ObservationIgnored var onPresentationChange: (() -> Void)?
     @ObservationIgnored var onMediaAction: ((MediaAction) -> Void)?
@@ -75,15 +77,21 @@ final class IslandModel {
     var remainingTime: String { duration > 0 ? "−" + Self.timeString(duration - playback) : "LIVE" }
 
     func updateNowPlaying(_ snapshot: NowPlayingSnapshot?) {
+        if snapshot?.playbackIdentity != nowPlaying?.playbackIdentity {
+            isScrubbing = false
+            seekIdentity = nil
+        }
         if snapshot?.artworkData != nowPlaying?.artworkData {
-            artwork = snapshot?.artworkData.flatMap(Self.decodeArtwork)
+            let decoded = snapshot?.artworkData.flatMap(Self.decodeArtwork)
+            artwork = decoded?.image
+            musicTint = decoded?.tint ?? .fallback
         }
         nowPlaying = snapshot
         receivedAt = Date()
         if !isScrubbing { playback = snapshot?.elapsed(at: receivedAt, receivedAt: receivedAt) ?? 0 }
     }
 
-    private static func decodeArtwork(_ data: Data) -> NSImage? {
+    private static func decodeArtwork(_ data: Data) -> (image: NSImage, tint: ArtworkTint)? {
         guard data.count <= 8 * 1_024 * 1_024,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -91,7 +99,7 @@ final class IslandModel {
                 kCGImageSourceThumbnailMaxPixelSize: 256,
                 kCGImageSourceCreateThumbnailWithTransform: true
               ] as CFDictionary) else { return nil }
-        return NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height))
+        return (NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height)), ArtworkPalette.tint(from: image))
     }
 
     func startClock() {
@@ -133,7 +141,7 @@ final class IslandModel {
     }
 
     func pointerExited() {
-        guard !isPinned, !isDropTargeted, !isDraggingFile, !isHovering else { return }
+        guard !isPinned, !isDropTargeted, !isDraggingFile, !isHovering, !isScrubbing else { return }
         closeTask?.cancel()
         closeTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(550))
@@ -158,10 +166,28 @@ final class IslandModel {
         onMediaAction?(action)
     }
 
+    @discardableResult
+    func beginSeeking() -> Bool {
+        guard nowPlaying?.canSeek == true, !isCommandPending else { return false }
+        closeTask?.cancel()
+        seekIdentity = nowPlaying?.playbackIdentity
+        isScrubbing = true
+        return true
+    }
+
+    func previewSeeking(to position: TimeInterval) {
+        guard isScrubbing, position.isFinite, seekIdentity == nowPlaying?.playbackIdentity else { return }
+        playback = PlaybackPosition.clamp(position, duration: duration)
+    }
+
     func finishSeeking() {
+        let shouldCommit = isScrubbing && seekIdentity == nowPlaying?.playbackIdentity
         isScrubbing = false
-        guard nowPlaying?.canSeek == true, !isCommandPending else { return }
-        onSeek?(min(duration, max(0, playback)))
+        seekIdentity = nil
+        defer { pointerExited() }
+        guard shouldCommit, nowPlaying?.canSeek == true, !isCommandPending else { return }
+        playback = PlaybackPosition.clamp(playback, duration: duration)
+        onSeek?(playback)
     }
 
     func updatePower(_ status: PowerStatus, announce: Bool) {

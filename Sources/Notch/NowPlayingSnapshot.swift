@@ -33,7 +33,11 @@ struct NowPlayingSnapshot: Decodable, Equatable, Sendable {
 
     var hasMedia: Bool { !(title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) }
     var sourceBundleID: String? { parentApplicationBundleIdentifier ?? bundleIdentifier }
-    var duration: TimeInterval { max(0, (durationMicros ?? 0) / 1_000_000) }
+    var duration: TimeInterval {
+        guard let durationMicros, durationMicros.isFinite, durationMicros > 0 else { return 0 }
+        return durationMicros / 1_000_000
+    }
+    var playbackIdentity: [String?] { [sourceBundleID, title, artist, album] }
 
     func supports(_ action: MediaAction) -> Bool {
         guard hasMedia else { return false }
@@ -52,7 +56,9 @@ struct NowPlayingSnapshot: Decodable, Equatable, Sendable {
         guard let supportedCommands else { return true }
         // 24 is MediaRemote's SeekToPlaybackPosition command.
         guard let command = supportedCommands.first(where: { $0.id == 24 }) else { return false }
-        return command.enabled == true && command.options?.canScrub != false
+        // The UI sends one absolute seek on release. A player can disable continuous
+        // scrubbing while still advertising a working SeekToPlaybackPosition command.
+        return command.enabled == true
     }
 
     func elapsed(at now: Date, receivedAt: Date) -> TimeInterval {

@@ -9,6 +9,7 @@ struct IslandView: View {
     @Bindable var model: IslandModel
     let geometry: IslandGeometry
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var musicAccent: Color { Color(nsColor: model.musicTint.nsColor) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -25,7 +26,6 @@ struct IslandView: View {
                     .frame(height: 96)
                     .id(model.selectedTab)
                     .transition(.opacity)
-                    footer
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 4)
@@ -41,6 +41,16 @@ struct IslandView: View {
         .foregroundStyle(.white)
         .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.15), value: model.selectedTab)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.musicTint)
+        .overlay(alignment: .bottom) {
+            if model.isExpanded, let message = model.statusMessage {
+                Text(message).font(.system(size: 9)).lineLimit(2)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(.black.opacity(0.95), in: Capsule())
+                    .padding(.horizontal, 16).padding(.bottom, 5)
+                    .allowsHitTesting(false)
+            }
+        }
         .onHover { inside in
             model.isHovering = inside
             if inside { model.expand() } else { model.pointerExited() }
@@ -65,7 +75,7 @@ struct IslandView: View {
             Group {
                 if model.isExpanded {
                     HStack(spacing: 6) {
-                        Circle().fill(accent).frame(width: 4, height: 4)
+                        Circle().fill(musicAccent).frame(width: 4, height: 4)
                         Text("NOTCH").font(.system(size: 8, weight: .semibold, design: .rounded)).tracking(2)
                     }
                 } else if !model.files.isEmpty {
@@ -89,24 +99,21 @@ struct IslandView: View {
                         .help(model.power.label).accessibilityLabel(model.power.label)
                 }
                 if model.isExpanded {
-                    IslandIconButton(symbol: model.isPinned ? "pin.fill" : "pin", label: model.isPinned ? "Unpin island" : "Keep island open", tint: model.isPinned ? accent : muted) {
-                        model.togglePin()
-                    }
-                    IslandIconButton(symbol: "chevron.up", label: "Collapse island", tint: muted) { model.collapse() }
+                    Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
                 } else if model.power.isConnected {
                     if let percentage = model.power.percentage {
                         Text("\(percentage)%").font(.system(size: 9, weight: .medium, design: .monospaced)).foregroundStyle(accent)
                     }
                 } else {
-                    AudioBars(isPlaying: model.isPlaying, reduceMotion: reduceMotion).frame(width: 21, height: 18)
+                    AudioBars(isPlaying: model.isPlaying, reduceMotion: reduceMotion, tint: musicAccent).frame(width: 21, height: 18)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 24)
         .contentShape(Rectangle())
-        .onTapGesture { model.expand(pin: true) }
-        .help(model.isExpanded ? "Click to keep open" : "Hover to preview · Drop files to add")
+        .onTapGesture { model.expand() }
+        .help("Hover to preview · Drop files to add")
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Notch island")
     }
@@ -157,8 +164,8 @@ struct IslandView: View {
                                 Text(model.isSkippingAd ? "Skipping…" : "Skip Ad")
                                     .font(.system(size: 10, weight: .semibold))
                                     .padding(.horizontal, 9).frame(height: 26)
-                                    .background(accent.opacity(0.14), in: Capsule())
-                                    .foregroundStyle(accent)
+                                    .background(musicAccent.opacity(0.14), in: Capsule())
+                                    .foregroundStyle(musicAccent)
                             }
                             .buttonStyle(.plain)
                             .disabled(model.isSkippingAd || !model.canSkipAd)
@@ -188,9 +195,12 @@ struct IslandView: View {
                     }.frame(maxWidth: .infinity)
                     HStack(spacing: 7) {
                         Text(model.playbackTime).frame(width: 29, alignment: .leading)
-                        PlaybackBar(position: $model.playback, duration: model.duration,
-                                    canSeek: model.nowPlaying?.canSeek == true && !model.isCommandPending,
-                                    onEditing: { model.isScrubbing = $0 }, onSeek: model.finishSeeking)
+                        PlaybackSlider(position: model.playback, duration: model.duration,
+                                       canSeek: model.nowPlaying?.canSeek == true && !model.isCommandPending,
+                                       tint: model.musicTint, onBegin: model.beginSeeking,
+                                       onPreview: model.previewSeeking,
+                                       onCommit: { model.finishSeeking(); return model.playback })
+                            .frame(height: 20)
                         Text(model.remainingTime).frame(width: 35, alignment: .trailing)
                     }
                     .font(.system(size: 9, weight: .medium, design: .monospaced))
@@ -255,73 +265,6 @@ struct IslandView: View {
         }
     }
 
-    private var footer: some View {
-        HStack(spacing: 5) {
-            if let message = model.statusMessage {
-                Text(message).lineLimit(1)
-            } else {
-                Text(model.selectedTab == .music ? (model.musicAvailability ?? model.sourceName) : "Temporary · session only").lineLimit(1)
-                Spacer(minLength: 4)
-                if model.power.isConnected {
-                    Text(model.power.label).foregroundStyle(model.power.isCharging ? accent : muted)
-                } else if model.selectedTab == .files, !model.files.isEmpty {
-                    Text("Drag out · double-click to open")
-                } else {
-                    Text(model.isPinned ? "Pinned" : "Hover to explore")
-                }
-            }
-        }
-        .font(.system(size: 8)).foregroundStyle(muted)
-        .frame(height: 12)
-    }
-}
-
-private struct PlaybackBar: View {
-    @Binding var position: TimeInterval
-    let duration: TimeInterval
-    let canSeek: Bool
-    let onEditing: (Bool) -> Void
-    let onSeek: () -> Void
-
-    private var fraction: Double { duration > 0 ? min(1, max(0, position / duration)) : 0 }
-
-    var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.20)).frame(height: 5)
-                Capsule().fill(accent).frame(width: proxy.size.width * fraction, height: 5)
-                if duration > 0 {
-                    Circle().fill(.white).frame(width: 8, height: 8)
-                        .offset(x: max(0, min(proxy.size.width - 8, proxy.size.width * fraction - 4)))
-                }
-            }
-            .frame(height: 20)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { value in
-                    guard canSeek else { return }
-                    onEditing(true)
-                    position = max(0, min(1, value.location.x / max(1, proxy.size.width))) * duration
-                }
-                .onEnded { value in
-                    guard canSeek else { onEditing(false); return }
-                    position = max(0, min(1, value.location.x / max(1, proxy.size.width))) * duration
-                    onSeek()
-                })
-        }
-        .frame(height: 20)
-        .help(canSeek ? "Drag to seek" : "Playback progress · this player does not allow seeking")
-        .accessibilityRepresentation {
-            if canSeek {
-                Slider(value: $position, in: 0...max(1, duration)) { editing in
-                    onEditing(editing)
-                    if !editing { onSeek() }
-                }.accessibilityLabel("Playback position")
-            } else {
-                Text("Playback progress: \(Int(fraction * 100)) percent")
-            }
-        }
-    }
 }
 
 private struct IslandIconButton: View {
@@ -344,13 +287,14 @@ private struct IslandIconButton: View {
 private struct AudioBars: View {
     let isPlaying: Bool
     let reduceMotion: Bool
+    let tint: Color
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 0.16, paused: !isPlaying || reduceMotion)) { context in
             HStack(alignment: .center, spacing: 3) {
                 ForEach(0..<4) { index in
                     let phase = context.date.timeIntervalSinceReferenceDate * 4 + Double(index) * 1.7
-                    Capsule().fill(accent)
+                    Capsule().fill(tint)
                         .frame(width: 3, height: isPlaying ? 5 + CGFloat((sin(phase) + 1) * 7) : 4)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)

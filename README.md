@@ -1,16 +1,17 @@
 # Notch
 
-Ứng dụng Dynamic Island dành cho macOS, được xây dựng bằng **SwiftUI + AppKit**. Rê chuột vào vùng island ở giữa mép trên màn hình để mở bảng điều khiển; bấm tiêu đề hoặc biểu tượng ghim để giữ bảng luôn mở.
+Ứng dụng Dynamic Island dành cho macOS, được xây dựng bằng **SwiftUI + AppKit**. Rê chuột vào vùng island ở giữa mép trên màn hình để mở bảng điều khiển; bảng tự thu gọn khi rời chuột.
 
 Notch có **điều khiển nhạc thật, khay file tạm, tiếp nhận ảnh chụp màn hình và trạng thái sạc**. Ứng dụng chạy trên thanh menu, không xuất hiện trong Dock.
 
-Phiên bản hiện tại: **Notch 0.7.0** · Tiện ích Chrome: **Notch · YouTube Skip Ad 0.2.1**.
+Phiên bản hiện tại: **Notch 0.8.0** · Tiện ích Chrome: **Notch · YouTube Skip Ad 0.2.1**.
 
 ## Tính năng
 
 - **Island mở/thu gọn:** giao diện nhỏ gọn, chuyển động bám sát mép trên màn hình và chừa khoảng trống cho camera.
 - **Nhạc đang phát:** lấy dữ liệu Now Playing của macOS từ Music, Spotify và nội dung phát trong trình duyệt, bao gồm YouTube.
-- **Điều khiển nhạc:** Play/Pause đặt chính giữa, chuyển bài và tua khi trình phát hỗ trợ. Thanh tiến trình cùng thời gian đã phát/còn lại có độ tương phản cao. Âm lượng được điều chỉnh bằng bàn phím Mac.
+- **Điều khiển nhạc:** Play/Pause đặt chính giữa, chuyển bài và tua khi trình phát hỗ trợ. Bấm hoặc kéo nút trên thanh thời lượng để chọn thời điểm; lệnh tua được gửi khi thả chuột. Khi thanh nhận bàn phím, phím mũi tên tua 5 giây, giữ Shift để tua 15 giây. Âm lượng được điều chỉnh bằng bàn phím Mac.
+- **Màu theo bài hát:** cụm vạch nhạc ở chế độ thu gọn và thanh thời lượng lấy màu chủ đạo từ ảnh bìa. Màu quá tối được làm sáng để dễ nhìn; không có ảnh thì dùng màu trung tính. Giao diện bỏ hai nút ghim/thu gọn và dòng thông tin cố định ở đáy.
 - **Ảnh bìa thật:** dùng ảnh do trình phát cung cấp qua macOS. Với YouTube, đây thường là ảnh thu nhỏ của video nếu trình duyệt công bố ảnh đó. Khi không có ảnh, Notch hiển thị biểu tượng nốt nhạc.
 - **Khay file tạm:** kéo file hoặc thư mục vào island, sau đó kéo sang ứng dụng khác, mở hoặc tìm trong Finder.
 - **Ảnh chụp màn hình:** ảnh mới xuất hiện trong khay tạm; sau 10 giây, ảnh chưa được sử dụng mới chuyển ra Màn hình nền.
@@ -61,13 +62,13 @@ Trong menu **Notch**, bật **Launch at login**. Tùy chọn này cũng có tron
 | Thao tác | Kết quả |
 | --- | --- |
 | Rê chuột vào island | Mở bảng điều khiển; rời chuột sẽ thu gọn sau một khoảng trễ ngắn. |
-| Bấm tiêu đề hoặc biểu tượng ghim | Giữ island mở; bấm lại biểu tượng ghim để trở về chế độ mở theo chuột. |
-| Bấm mũi tên hướng lên | Thu gọn island. Phím Escape cũng có tác dụng khi bảng đang nhận bàn phím. |
+| Bấm tiêu đề | Mở island; bảng vẫn tự thu khi rời chuột. |
+| Nhấn Escape khi bảng đang nhận bàn phím | Thu gọn island; cũng có thể dùng **Collapse island** trong menu. |
 | Chọn **Music** | Hiển thị nhạc, ảnh bìa và các nút điều khiển của trình phát hiện tại. |
 | Chọn **Files** | Mở khay file tạm; bấm dấu **+** hoặc vùng khay trống để chọn file. |
 | Kéo file vào island đang thu gọn | Tự mở khay và thêm file. |
 
-Bảng mở có diện tích khoảng một nửa thiết kế ban đầu, khoảng **400 × 206 point** trên màn hình không có notch. Vị trí ban đầu ưu tiên màn hình có notch, hoặc màn hình chính nếu không có notch. Khi cấu hình màn hình thay đổi, vị trí được tính lại. Hiệu ứng chuyển động tuân theo tùy chọn **Giảm chuyển động** của macOS.
+Bảng mở có diện tích khoảng một nửa thiết kế ban đầu, khoảng **400 × 186 point** trên màn hình không có notch. Vị trí ban đầu ưu tiên màn hình có notch, hoặc màn hình chính nếu không có notch. Khi cấu hình màn hình thay đổi, vị trí được tính lại. Hiệu ứng chuyển động tuân theo tùy chọn **Giảm chuyển động** của macOS.
 
 ### Nhạc và trạng thái sạc
 
@@ -184,6 +185,8 @@ Sources/Notch/
   IslandGeometry.swift          Kích thước, khoảng camera và hình học animation
   IslandModel.swift             Trạng thái giao diện, nhạc và khay file
   IslandView.swift              Giao diện SwiftUI
+  ArtworkPalette.swift          Lấy màu chủ đạo và điều chỉnh độ tương phản
+  PlaybackSlider.swift          Thanh thời lượng AppKit, kéo/bấm và bàn phím
   NowPlayingSnapshot.swift      Dữ liệu nhạc, thời gian và khả năng điều khiển
   NowPlayingService.swift       Luồng dữ liệu và lệnh điều khiển trình phát
   YouTubeAdBridge.swift         Kết nối tiện ích và thao tác Skip Ad
@@ -236,7 +239,9 @@ GitHub Actions chạy kiểm thử Swift, kiểm thử tiện ích và đóng g�
 
 ### Các tình huống cần kiểm tra trên máy thật
 
-- Rê chuột vào/ra nhanh, ghim/bỏ ghim và ngắt animation giữa chừng: không kẹt bảng hoặc xuất hiện khe hở với mép trên.
+- Rê chuột vào/ra nhanh và ngắt animation giữa chừng: không kẹt bảng hoặc xuất hiện khe hở với mép trên.
+- Đổi bài hoặc ảnh bìa: màu cụm vạch nhạc và thanh thời lượng cập nhật, ảnh quá tối hoặc không có ảnh vẫn dễ đọc.
+- Bấm/kéo thanh thời lượng, tua bằng bàn phím, đổi bài giữa lúc kéo: không gửi lệnh tua nhầm sang bài mới.
 - Nút Play/Pause nằm giữa; ảnh bìa và tiêu đề dài không đẩy lệch hàng điều khiển.
 - Phát nhạc từ Music, Spotify và trình duyệt: ảnh bìa, tiêu đề, tạm dừng, tiếp tục, tua và các nút không được hỗ trợ.
 - Bỏ qua quảng cáo thật từ Notch khi đang xem YouTube, chuyển bài trong danh sách phát và mở nhiều tab âm thanh.

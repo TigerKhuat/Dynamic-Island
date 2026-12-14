@@ -63,12 +63,18 @@ struct NowPlayingTests {
         #expect(throws: MediaStreamError.self) { try NowPlayingEvent.decode(data) }
     }
 
-    @Test func playerCanExplicitlyDisableScrubbing() throws {
+    @Test func absoluteSeekWorksWhenContinuousScrubbingIsDisabled() throws {
         let state = try snapshot([
             "title": "Video", "durationMicros": 120_000_000,
             "supportedCommands": [["id": 24, "enabled": true, "options": ["kMRMediaRemoteCommandInfoCanBeControlledByScrubbingKey": false]]]
         ])
-        #expect(!state.canSeek)
+        #expect(state.canSeek)
+        let disabled = try snapshot(["title": "Video", "durationMicros": 120_000_000,
+                                     "supportedCommands": [["id": 24, "enabled": false]]])
+        #expect(!disabled.canSeek)
+        let unsupported = try snapshot(["title": "Video", "durationMicros": 120_000_000,
+                                        "supportedCommands": [["id": 2, "enabled": true]]])
+        #expect(!unsupported.canSeek)
         let live = try snapshot(["title": "Live", "durationMicros": 0])
         #expect(!live.canSeek)
     }

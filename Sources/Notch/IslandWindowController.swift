@@ -26,7 +26,14 @@ final class IslandWindowController: NSObject {
         music.onCommandPending = { [weak model] in model?.isCommandPending = $0 }
         music.onError = { [weak model] in model?.showMessage($0) }
         model.onMediaAction = { [weak music] in music?.send($0) }
-        model.onSeek = { [weak music] in music?.seek(to: $0) }
+        model.onSeek = { [weak music, weak model] position in
+            guard let model else { return }
+            let identity = model.nowPlaying?.playbackIdentity
+            let wasPaused = !model.isPlaying && model.nowPlaying?.supports(.pause) == true
+            music?.seek(to: position, pauseAfterSeeking: { [weak model] in
+                wasPaused && model?.nowPlaying?.playbackIdentity == identity
+            })
+        }
         screenshots.onCapture = { [weak model] in model?.addScreenshot($0, url: $1) }
         screenshots.onKept = { [weak model] in model?.screenshotKept($0) }
         screenshots.onDelivered = { [weak model] in model?.screenshotDelivered($0, to: $1) }

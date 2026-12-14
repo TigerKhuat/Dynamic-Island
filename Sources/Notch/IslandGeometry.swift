@@ -30,7 +30,7 @@ struct IslandGeometry {
     var compactHeight: CGFloat { topInset + 9 }
     // About half the previous expanded area, preserving the physical camera gap.
     var expandedWidth: CGFloat { min(max(400, compactWidth), screenFrame.width - 32) }
-    var expandedHeight: CGFloat { topInset + 174 }
+    var expandedHeight: CGFloat { topInset + 154 }
 
     func frame(expanded: Bool) -> CGRect {
         let size = CGSize(

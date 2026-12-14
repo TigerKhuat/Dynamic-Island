@@ -14,6 +14,7 @@ final class NowPlayingService {
     private var commandTimeout: Task<Void, Never>?
     private var commandProcess: Process?
     private var commandID: UUID?
+    private var commandCompletion: ((Bool) -> Void)?
     private var generation = 0
     private var attempts = 0
     private var launchedAt = Date()
@@ -47,6 +48,7 @@ final class NowPlayingService {
         if commandProcess?.isRunning == true { commandProcess?.terminate() }
         commandProcess = nil
         commandID = nil
+        commandCompletion = nil
         if stream?.isRunning == true { stream?.terminate() }
         stream = nil
         onCommandPending?(false)
@@ -131,16 +133,21 @@ final class NowPlayingService {
 
     func send(_ action: MediaAction) { runCommand(["send", String(action.rawValue)]) }
 
-    func seek(to seconds: TimeInterval) {
+    func seek(to seconds: TimeInterval, pauseAfterSeeking: (() -> Bool)? = nil) {
         guard seconds.isFinite, seconds >= 0 else { return }
         let micros = Int64(min(seconds, Double(Int64.max / 1_000_000)) * 1_000_000)
-        runCommand(["seek", String(micros)])
+        runCommand(["seek", String(micros)]) { [weak self] succeeded in
+            // Some browser players resume when receiving an absolute seek. Preserve a paused
+            // track, provided the caller confirms that the same media is still active.
+            if succeeded, pauseAfterSeeking?() == true { self?.send(.pause) }
+        }
     }
 
-    private func runCommand(_ arguments: [String]) {
+    private func runCommand(_ arguments: [String], completion: ((Bool) -> Void)? = nil) {
         guard !stopped, commandProcess == nil, let process = makeProcess(arguments) else { return }
         let id = UUID()
         commandID = id
+        commandCompletion = completion
         commandProcess = process
         process.standardOutput = FileHandle.nullDevice
         process.terminationHandler = { [weak self] child in
@@ -167,7 +174,10 @@ final class NowPlayingService {
         commandTimeout?.cancel()
         commandID = nil
         commandProcess = nil
+        let completion = commandCompletion
+        commandCompletion = nil
         onCommandPending?(false)
         if !succeeded { onError?("This action isn't available in the current player") }
+        completion?(succeeded)
     }
 }
