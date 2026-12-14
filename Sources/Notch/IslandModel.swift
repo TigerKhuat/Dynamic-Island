@@ -1,5 +1,4 @@
 import AppKit
-import ImageIO
 import Observation
 import UniformTypeIdentifiers
 
@@ -57,6 +56,13 @@ final class IslandModel {
     @ObservationIgnored private var clockTask: Task<Void, Never>?
     @ObservationIgnored private var receivedAt = Date()
     @ObservationIgnored private var revealTask: Task<Void, Never>?
+    @ObservationIgnored private var artworkTask: Task<Void, Never>?
+    @ObservationIgnored private var artworkRevision = 0
+    @ObservationIgnored private let artworkDecoder: @Sendable (Data) -> DecodedArtwork?
+
+    init(artworkDecoder: @escaping @Sendable (Data) -> DecodedArtwork? = ArtworkDecoder.decode) {
+        self.artworkDecoder = artworkDecoder
+    }
 
     var isPlaying: Bool { nowPlaying?.playing == true }
     var hasMedia: Bool { nowPlaying?.hasMedia == true }
@@ -82,24 +88,37 @@ final class IslandModel {
             seekIdentity = nil
         }
         if snapshot?.artworkData != nowPlaying?.artworkData {
-            let decoded = snapshot?.artworkData.flatMap(Self.decodeArtwork)
-            artwork = decoded?.image
-            musicTint = decoded?.tint ?? .fallback
+            updateArtwork(snapshot?.artworkData)
         }
         nowPlaying = snapshot
         receivedAt = Date()
         if !isScrubbing { playback = snapshot?.elapsed(at: receivedAt, receivedAt: receivedAt) ?? 0 }
     }
 
-    private static func decodeArtwork(_ data: Data) -> (image: NSImage, tint: ArtworkTint)? {
-        guard data.count <= 8 * 1_024 * 1_024,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceThumbnailMaxPixelSize: 256,
-                kCGImageSourceCreateThumbnailWithTransform: true
-              ] as CFDictionary) else { return nil }
-        return (NSImage(cgImage: image, size: NSSize(width: image.width, height: image.height)), ArtworkPalette.tint(from: image))
+    private func updateArtwork(_ data: Data?) {
+        artworkTask?.cancel()
+        artworkRevision += 1
+        let revision = artworkRevision
+        guard let data else {
+            artwork = nil
+            musicTint = .fallback
+            return
+        }
+        let decode = artworkDecoder
+        // Publish title/position immediately. Keep the old cover until the new
+        // thumbnail is ready; decoding and color extraction never block AppKit.
+        artworkTask = Task.detached(priority: .userInitiated) { [weak self] in
+            guard !Task.isCancelled else { return }
+            let decoded = decode(data)
+            guard !Task.isCancelled else { return }
+            await self?.applyArtwork(decoded, revision: revision)
+        }
+    }
+
+    private func applyArtwork(_ decoded: DecodedArtwork?, revision: Int) {
+        guard revision == artworkRevision else { return }
+        artwork = decoded.map { NSImage(cgImage: $0.image, size: NSSize(width: $0.image.width, height: $0.image.height)) }
+        musicTint = decoded?.tint ?? .fallback
     }
 
     func startClock() {
@@ -122,6 +141,8 @@ final class IslandModel {
         closeTask?.cancel()
         messageTask?.cancel()
         revealTask?.cancel()
+        artworkTask?.cancel()
+        artworkRevision += 1
     }
 
     func expand(pin: Bool = false) {

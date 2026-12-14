@@ -4,7 +4,7 @@
 
 Notch có **điều khiển nhạc thật, khay file tạm, tiếp nhận ảnh chụp màn hình và trạng thái sạc**. Ứng dụng chạy trên thanh menu, không xuất hiện trong Dock.
 
-Phiên bản hiện tại: **Notch 0.8.1** · Tiện ích Chrome: **Notch · YouTube Skip Ad 0.2.1**.
+Phiên bản hiện tại: **Notch 0.9.0** · Tiện ích Chrome: **Notch · YouTube Skip Ad 0.2.1**.
 
 ## Tính năng
 
@@ -13,6 +13,7 @@ Phiên bản hiện tại: **Notch 0.8.1** · Tiện ích Chrome: **Notch · You
 - **Điều khiển nhạc:** Play/Pause đặt chính giữa, chuyển bài và tua khi trình phát hỗ trợ. Bấm hoặc kéo nút trên thanh thời lượng để chọn thời điểm; lệnh tua được gửi khi thả chuột. Khi thanh nhận bàn phím, phím mũi tên tua 5 giây, giữ Shift để tua 15 giây. Âm lượng được điều chỉnh bằng bàn phím Mac.
 - **Màu theo bài hát:** cụm vạch nhạc ở chế độ thu gọn và thanh thời lượng lấy màu chủ đạo từ ảnh bìa. Màu quá tối được làm sáng để dễ nhìn; không có ảnh thì dùng màu trung tính. Giao diện bỏ hai nút ghim/thu gọn và dòng thông tin cố định ở đáy.
 - **Ảnh bìa thật:** dùng ảnh do trình phát cung cấp qua macOS. Với YouTube, đây thường là ảnh thu nhỏ của video nếu trình duyệt công bố ảnh đó. Khi không có ảnh, Notch hiển thị biểu tượng nốt nhạc.
+- **Chuyển bài nhanh:** nút trước/sau nhận ngay lần bấm đầu khi Notch chưa có tiêu điểm. Lệnh được gửi trực tiếp tới MediaRemote, không phải mở tiến trình mới cho mỗi lần bấm; nút sẵn sàng lại sau khi gửi lệnh. Dữ liệu được đọc theo khối, ảnh bìa và màu được xử lý ở nền để tiêu đề và thời lượng cập nhật trước. Khi trình phát tạm xóa dữ liệu lúc chuyển bài, thông tin cũ được giữ tối đa 3 giây để tránh chớp bảng trống; bài mới hiển thị ngay khi có dữ liệu. Thời gian tải bài mới vẫn phụ thuộc trình phát và mạng.
 - **Khay file tạm:** kéo file hoặc thư mục vào island, sau đó kéo sang ứng dụng khác, mở hoặc tìm trong Finder.
 - **Ảnh chụp màn hình:** ảnh mới xuất hiện trong khay tạm; sau 10 giây, ảnh chưa được sử dụng mới chuyển ra Màn hình nền.
 - **Trạng thái sạc:** chỉ hiển thị khi cắm nguồn, phân biệt đang sạc với đã cắm nhưng tạm dừng sạc.
@@ -186,10 +187,14 @@ Sources/Notch/
   IslandModel.swift             Trạng thái giao diện, nhạc và khay file
   IslandView.swift              Giao diện SwiftUI
   ArtworkPalette.swift          Lấy màu chủ đạo và điều chỉnh độ tương phản
+  ArtworkDecoder.swift          Giải mã ảnh bìa và màu trên luồng nền
   PlaybackSlider.swift          Thanh thời lượng AppKit, kéo/bấm và bàn phím
   SkipAdButton.swift            Nút Skip Ad nhận cú bấm đầu trong bảng chưa hoạt động
+  TrackSkipButton.swift         Nút trước/sau nhận cú bấm đầu, không lấy tiêu điểm
   NowPlayingSnapshot.swift      Dữ liệu nhạc, thời gian và khả năng điều khiển
   NowPlayingService.swift       Luồng dữ liệu và lệnh điều khiển trình phát
+  NativeMediaCommandSender.swift Gửi lệnh trực tiếp, không mở tiến trình mỗi lần bấm
+  MediaEventFramer.swift        Đọc sự kiện theo khối với giới hạn kích thước
   YouTubeAdBridge.swift         Kết nối tiện ích và thao tác Skip Ad
   YouTubeProtocol.swift         Thông điệp, giới hạn và chọn đúng tab
   PowerMonitor.swift            Theo dõi nguồn điện và trạng thái sạc

@@ -106,7 +106,7 @@ struct PlaybackInteractionTests {
         model.finishSeeking()
     }
 
-    @Test func artworkChangesUpdateThePaletteAndMissingArtworkClearsIt() throws {
+    @Test func artworkChangesUpdateThePaletteAndMissingArtworkClearsIt() async throws {
         let pixels = Data(Array(repeating: [UInt8(230), 31, 77, 255], count: 4).flatMap { $0 })
         let provider = try #require(CGDataProvider(data: pixels as CFData))
         let image = try #require(CGImage(width: 2, height: 2, bitsPerComponent: 8, bitsPerPixel: 32,
@@ -121,10 +121,54 @@ struct PlaybackInteractionTests {
         let model = IslandModel()
         defer { model.stop() }
         model.updateNowPlaying(try snapshot(artwork: data))
+        for _ in 0..<100 where model.artwork == nil { try await Task.sleep(for: .milliseconds(10)) }
         #expect(model.artwork != nil)
         #expect(model.musicTint.red > model.musicTint.green)
         model.updateNowPlaying(try snapshot(title: "No cover"))
         #expect(model.artwork == nil)
         #expect(model.musicTint == .fallback)
+    }
+
+    @Test func slowCoverDecodingDoesNotDelayMetadataOrOverwriteANewerTrack() async throws {
+        let gate = ArtworkDecodeGate()
+        let model = IslandModel(artworkDecoder: { data in
+            gate.decode(data)
+        })
+        defer { gate.release.signal(); model.stop() }
+        model.updateNowPlaying(try snapshot(title: "Old cover", artwork: Data([1])))
+        for _ in 0..<100 where !gate.hasStarted { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(gate.hasStarted)
+        #expect(model.trackTitle == "Old cover")
+        model.updateNowPlaying(try snapshot(title: "New track", elapsed: 7))
+        #expect(model.trackTitle == "New track")
+        #expect(model.playback == 7)
+        #expect(model.artwork == nil)
+        gate.release.signal()
+        for _ in 0..<100 where !gate.hasFinished { try await Task.sleep(for: .milliseconds(10)) }
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(model.artwork == nil)
+        #expect(model.musicTint == .fallback)
+    }
+}
+
+private final class ArtworkDecodeGate: @unchecked Sendable {
+    let release = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var started = false
+    private var finished = false
+    var hasStarted: Bool { lock.withLock { started } }
+    var hasFinished: Bool { lock.withLock { finished } }
+
+    func decode(_ data: Data) -> DecodedArtwork? {
+        lock.withLock { started = true }
+        release.wait()
+        defer { lock.withLock { finished = true } }
+        let pixels = Data([230, 30, 60, 255])
+        guard let provider = CGDataProvider(data: pixels as CFData),
+              let image = CGImage(width: 1, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return nil }
+        return DecodedArtwork(image: image, tint: ArtworkTint(red: 1, green: 0, blue: 0))
     }
 }

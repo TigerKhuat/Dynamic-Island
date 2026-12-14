@@ -12,6 +12,10 @@ final class NowPlayingService {
     private var restart: Task<Void, Never>?
     private var watchdog: Task<Void, Never>?
     private var commandTimeout: Task<Void, Never>?
+    private var nativeCommand: Task<Void, Never>?
+    private var emptyUpdate: Task<Void, Never>?
+    private var metadataHoldUntil = Date.distantPast
+    private let commandSender: (any MediaCommandSending)?
     private var commandProcess: Process?
     private var commandID: UUID?
     private var commandCompletion: ((Bool) -> Void)?
@@ -19,6 +23,10 @@ final class NowPlayingService {
     private var attempts = 0
     private var launchedAt = Date()
     private var stopped = true
+
+    init(commandSender: (any MediaCommandSending)? = NativeMediaCommandSender()) {
+        self.commandSender = commandSender
+    }
 
     private var paths: (script: URL, framework: URL)? {
         guard let resources = Bundle.main.resourceURL,
@@ -44,6 +52,11 @@ final class NowPlayingService {
         watchdog?.cancel()
         reader?.cancel()
         commandTimeout?.cancel()
+        nativeCommand?.cancel()
+        nativeCommand = nil
+        emptyUpdate?.cancel()
+        emptyUpdate = nil
+        metadataHoldUntil = .distantPast
         commandProcess?.terminationHandler = nil
         if commandProcess?.isRunning == true { commandProcess?.terminate() }
         commandProcess = nil
@@ -65,7 +78,7 @@ final class NowPlayingService {
     }
 
     private func launchStream() {
-        guard !stopped, let process = makeProcess(["stream", "--no-diff", "--micros", "--debounce=60"]) else {
+        guard !stopped, let process = makeProcess(["stream", "--no-diff", "--micros", "--debounce=15"]) else {
             onAvailability?("Music connection unavailable")
             return
         }
@@ -84,14 +97,16 @@ final class NowPlayingService {
             return
         }
         let handle = output.fileHandleForReading
-        reader = Task.detached(priority: .utility) { [weak self] in
+        reader = Task.detached(priority: .userInitiated) { [weak self] in
             do {
-                for try await line in handle.bytes.lines {
-                    guard !Task.isCancelled else { break }
-                    // Cover art is supplied by the player; never fetch arbitrary URLs.
-                    guard line.utf8.count <= 12 * 1_024 * 1_024,
-                          let snapshot = try? NowPlayingEvent.decode(Data(line.utf8)) else { continue }
-                    await self?.receive(snapshot, generation: currentGeneration)
+                var framer = MediaEventFramer()
+                while !Task.isCancelled, let chunk = try MediaPipeReader.readChunk(from: handle) {
+                    for line in framer.append(chunk) {
+                        guard !Task.isCancelled else { break }
+                        // Cover art is supplied by the player; never fetch arbitrary URLs.
+                        guard let snapshot = try? NowPlayingEvent.decode(line) else { continue }
+                        await self?.receive(snapshot, generation: currentGeneration)
+                    }
                 }
             } catch { /* A terminated child closes the pipe. */ }
             try? handle.close()
@@ -108,12 +123,28 @@ final class NowPlayingService {
         guard self.generation == generation, !stopped else { return }
         watchdog?.cancel()
         onAvailability?(nil)
-        onUpdate?(snapshot.hasMedia ? snapshot : nil)
+        if snapshot.hasMedia {
+            emptyUpdate?.cancel()
+            emptyUpdate = nil
+            onUpdate?(snapshot)
+        } else if emptyUpdate == nil {
+            // Players briefly clear metadata between tracks. Keep the island
+            // stable during that gap, but still clear a genuinely closed player.
+            let delay = max(0.18, metadataHoldUntil.timeIntervalSinceNow)
+            emptyUpdate = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled, let self, !self.stopped, self.generation == generation else { return }
+                self.emptyUpdate = nil
+                self.onUpdate?(nil)
+            }
+        }
     }
 
     private func streamEnded(_ generation: Int) {
         guard self.generation == generation, !stopped else { return }
         watchdog?.cancel()
+        emptyUpdate?.cancel()
+        emptyUpdate = nil
         stream = nil
         onUpdate?(nil)
         if Date().timeIntervalSince(launchedAt) >= 30 { attempts = 0 }
@@ -131,7 +162,29 @@ final class NowPlayingService {
         }
     }
 
-    func send(_ action: MediaAction) { runCommand(["send", String(action.rawValue)]) }
+    func send(_ action: MediaAction) {
+        guard !stopped, commandID == nil else { return }
+        if action == .next || action == .previous {
+            // A browser can clear Now Playing while loading the next document.
+            // This only delays clearing; real metadata still publishes immediately.
+            metadataHoldUntil = Date().addingTimeInterval(3)
+        }
+        guard let commandSender else {
+            // Capabilities are already checked against the latest snapshot by
+            // IslandModel; avoid another synchronous capabilities query here.
+            runCommand(["send", String(action.rawValue), "--force"])
+            return
+        }
+        let id = UUID()
+        commandID = id
+        onCommandPending?(true)
+        nativeCommand = Task.detached(priority: .userInitiated) { [weak self] in
+            guard !Task.isCancelled else { return }
+            let succeeded = commandSender.send(action)
+            await self?.commandFinished(id, succeeded: succeeded)
+        }
+        startCommandTimeout(id)
+    }
 
     func seek(to seconds: TimeInterval, pauseAfterSeeking: (() -> Bool)? = nil) {
         guard seconds.isFinite, seconds >= 0 else { return }
@@ -144,7 +197,7 @@ final class NowPlayingService {
     }
 
     private func runCommand(_ arguments: [String], completion: ((Bool) -> Void)? = nil) {
-        guard !stopped, commandProcess == nil, let process = makeProcess(arguments) else { return }
+        guard !stopped, commandID == nil, let process = makeProcess(arguments) else { return }
         let id = UUID()
         commandID = id
         commandCompletion = completion
@@ -161,6 +214,10 @@ final class NowPlayingService {
             commandFinished(id, succeeded: false)
             return
         }
+        startCommandTimeout(id)
+    }
+
+    private func startCommandTimeout(_ id: UUID) {
         commandTimeout = Task { [weak self] in
             try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled, let self, self.commandID == id else { return }
@@ -172,12 +229,17 @@ final class NowPlayingService {
     private func commandFinished(_ id: UUID, succeeded: Bool) {
         guard commandID == id else { return }
         commandTimeout?.cancel()
+        nativeCommand?.cancel()
+        nativeCommand = nil
         commandID = nil
         commandProcess = nil
         let completion = commandCompletion
         commandCompletion = nil
         onCommandPending?(false)
-        if !succeeded { onError?("This action isn't available in the current player") }
+        if !succeeded {
+            metadataHoldUntil = .distantPast
+            onError?("This action isn't available in the current player")
+        }
         completion?(succeeded)
     }
 }

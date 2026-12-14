@@ -167,8 +167,9 @@ struct IslandView: View {
                     }.padding(.horizontal, 6)
                     // This whole row is centered, independent of cover art and title width.
                     HStack(spacing: 20) {
-                        IslandIconButton(symbol: "backward.fill", label: "Previous track", size: 12) { model.skipTrack(-1) }
-                            .disabled(model.isCommandPending || model.nowPlaying?.supports(.previous) != true)
+                        TrackSkipButton(isNext: false,
+                                        isEnabled: !model.isCommandPending && model.nowPlaying?.supports(.previous) == true) { model.skipTrack(-1) }
+                            .frame(width: 20, height: 25)
                             .opacity(model.nowPlaying?.supports(.previous) == true ? 1 : 0.25)
                         Button { model.togglePlayback() } label: {
                             Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
@@ -182,8 +183,9 @@ struct IslandView: View {
                         .accessibilityLabel(model.isPlaying ? "Pause" : "Play")
                         .help(model.isPlaying ? "Pause" : "Play")
                         .disabled(model.isCommandPending || model.nowPlaying?.playPauseAction == nil)
-                        IslandIconButton(symbol: "forward.fill", label: "Next track", size: 12) { model.skipTrack(1) }
-                            .disabled(model.isCommandPending || model.nowPlaying?.supports(.next) != true)
+                        TrackSkipButton(isNext: true,
+                                        isEnabled: !model.isCommandPending && model.nowPlaying?.supports(.next) == true) { model.skipTrack(1) }
+                            .frame(width: 20, height: 25)
                             .opacity(model.nowPlaying?.supports(.next) == true ? 1 : 0.25)
                     }.frame(maxWidth: .infinity)
                     HStack(spacing: 7) {
