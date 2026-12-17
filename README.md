@@ -4,11 +4,11 @@
 
 Notch có **điều khiển nhạc thật, khay file tạm, tiếp nhận ảnh chụp màn hình và trạng thái sạc**. Ứng dụng chạy trên thanh menu, không xuất hiện trong Dock.
 
-Phiên bản hiện tại: **Notch 0.9.0** · Tiện ích Chrome: **Notch · YouTube Skip Ad 0.2.1**.
+Phiên bản hiện tại: **Notch 0.9.1** · Tiện ích Chrome: **Notch · YouTube Skip Ad 0.2.1**.
 
 ## Tính năng
 
-- **Island mở/thu gọn:** giao diện nhỏ gọn, chuyển động bám sát mép trên màn hình và chừa khoảng trống cho camera.
+- **Island mở/thu gọn:** giao diện nhỏ gọn, chuyển động bám sát mép trên màn hình và chừa khoảng trống cho camera. Chiều cao thu gọn khớp với vùng tai thỏ thực tế, không nhô thêm xuống nội dung bên dưới.
 - **Nhạc đang phát:** lấy dữ liệu Now Playing của macOS từ Music, Spotify và nội dung phát trong trình duyệt, bao gồm YouTube.
 - **Điều khiển nhạc:** Play/Pause đặt chính giữa, chuyển bài và tua khi trình phát hỗ trợ. Bấm hoặc kéo nút trên thanh thời lượng để chọn thời điểm; lệnh tua được gửi khi thả chuột. Khi thanh nhận bàn phím, phím mũi tên tua 5 giây, giữ Shift để tua 15 giây. Âm lượng được điều chỉnh bằng bàn phím Mac.
 - **Màu theo bài hát:** cụm vạch nhạc ở chế độ thu gọn và thanh thời lượng lấy màu chủ đạo từ ảnh bìa. Màu quá tối được làm sáng để dễ nhìn; không có ảnh thì dùng màu trung tính. Giao diện bỏ hai nút ghim/thu gọn và dòng thông tin cố định ở đáy.

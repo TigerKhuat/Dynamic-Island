@@ -8,8 +8,8 @@ struct IslandGeometry {
 
     init(screenFrame: CGRect, topInset: CGFloat, leftArea: CGRect?, rightArea: CGRect?) {
         self.screenFrame = screenFrame
-        self.topInset = max(32, topInset)
         hasNotch = topInset > 0 && leftArea != nil && rightArea != nil
+        self.topInset = hasNotch ? topInset : max(32, topInset)
         if hasNotch, let leftArea, let rightArea {
             cameraWidth = max(0, rightArea.minX - leftArea.maxX)
         } else {
@@ -27,10 +27,12 @@ struct IslandGeometry {
     }
 
     var compactWidth: CGFloat { max(284, cameraWidth + 140) }
-    var compactHeight: CGFloat { topInset + 9 }
+    // End at the physical camera area's lower edge; only displays without a
+    // notch need the extra height of the floating pill fallback.
+    var compactHeight: CGFloat { hasNotch ? topInset : topInset + 9 }
     // About half the previous expanded area, preserving the physical camera gap.
     var expandedWidth: CGFloat { min(max(400, compactWidth), screenFrame.width - 32) }
-    var expandedHeight: CGFloat { topInset + 154 }
+    var expandedHeight: CGFloat { compactHeight + 145 }
 
     func frame(expanded: Bool) -> CGRect {
         let size = CGSize(
